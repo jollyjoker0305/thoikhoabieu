@@ -25,6 +25,7 @@ type AiRawGrade = {
   criteria?: unknown;
   score?: unknown;
   feedback?: unknown;
+  improvedAnswer?: unknown;
   strengths?: unknown;
   missingIdeas?: unknown;
 };
@@ -235,7 +236,8 @@ function buildBatchGradingPrompt(subjectName: string, items: ResolvedEssayItem[]
           '      "missingIdeas": ["<chỉ dùng cho câu không có barem tiêu chí>"],',
         ]
       : []),
-    '      "feedback": "<1-2 câu nhận xét trung thực, nêu đúng phần đạt và phần thiếu lớn nhất>"',
+    '      "feedback": "<1-2 câu nhận xét trung thực, nêu đúng phần đạt và phần thiếu lớn nhất>",',
+    '      "improvedAnswer": "<bài làm đã sửa chỗ sai và bổ sung đầy đủ ý còn thiếu dựa trực tiếp trên chính bài làm của học sinh để đạt điểm tối đa; ngắn gọn, rõ ràng theo đúng trình độ lớp 6; dùng \\n để xuống dòng giữa các ý>"',
     '    }',
     '  ]',
     '}',
@@ -243,7 +245,7 @@ function buildBatchGradingPrompt(subjectName: string, items: ResolvedEssayItem[]
 
   const photoRules = hasAnyPhoto
     ? [
-        '7. ĐỐI VỚI CÂU CÓ ẢNH BÀI LÀM VIẾT TAY ĐÍNH KÈM:',
+        '8. ĐỐI VỚI CÂU CÓ ẢNH BÀI LÀM VIẾT TAY ĐÍNH KÈM:',
         '   - Đọc thật kỹ từng dòng chữ viết tay trong ảnh của đúng questionId đó (chú ý từng dấu trừ/cộng, số mũ, ngoặc, phương trình, bước tính và đáp số cuối cùng).',
         '   - Ghi chính xác và ngắn gọn những gì học sinh THỰC SỰ VIẾT trong ảnh vào trường "recognizedText" (TUYỆT ĐỐI không chép từ đáp án mẫu, không tự bịa thêm ý c), d)... nếu học sinh bỏ trống trong ảnh).',
         '   - Chấm nghiêm túc từng tiêu chí theo barem: ý nào học sinh KHÔNG viết trong ảnh (và không gõ chữ) thì BẮT BUỘC cho "awarded": 0, "status": "missing", "evidence": "".',
@@ -264,6 +266,12 @@ function buildBatchGradingPrompt(subjectName: string, items: ResolvedEssayItem[]
     '4. Nếu học sinh chỉ đáp ứng đúng một phần của tiêu chí thì chấm "status": "partial" và cho điểm tỷ lệ phù hợp (nhỏ hơn điểm tối đa của tiêu chí). Chỉ chấm "status": "full" khi đáp ứng đầy đủ yêu cầu của tiêu chí.',
     '5. Chấp nhận cách diễn đạt khác đáp án mẫu hoặc lỗi chính tả nhỏ NẾU học sinh thực sự đã viết rõ đúng ý của tiêu chí.',
     '6. Giữ "note" và "feedback" ngắn gọn, súc tích (1 câu/mục).',
+    '7. BẮT BUỘC VIẾT "improvedAnswer" CHO MỖI CÂU (BÀI SỬA GỢI Ý TỪ CHÍNH BÀI LÀM CỦA HỌC SINH):',
+    '   - Dựa trực tiếp trên bài làm của học sinh: GIỮ NGUYÊN các ví dụ, tên món ăn, ý đúng hoặc hướng làm học sinh đã viết (ví dụ nếu học sinh chọn "canh miso, cơm rang thịt bò" thì viết tiếp và hoàn thiện chính 2 món đó, KHÔNG thay bằng đáp án mẫu khác!), sửa các chỗ sai và bổ sung đầy đủ các ý còn thiếu để trở thành câu trả lời hoàn chỉnh đạt điểm tối đa, trình bày ngắn gọn, rõ ràng theo đúng trình độ học sinh lớp 6.',
+    '   - Nếu học sinh đã làm đúng hoàn toàn, vẫn viết lại bản hoàn chỉnh ngắn gọn, mạch lạc dựa trên chính bài làm của học sinh.',
+    '   - Với môn Tiếng Anh (nếu câu hỏi yêu cầu viết bằng tiếng Anh), viết "improvedAnswer" bằng tiếng Anh đã sửa lỗi ngữ pháp/từ vựng và bổ sung ý còn thiếu từ chính bài làm của học sinh.',
+    '   - Với môn Toán (kể cả bài chụp ảnh viết tay), sửa rõ bước bị sai và bổ sung tiếp đầy đủ các câu/bước còn thiếu theo hướng giải của học sinh.',
+    '   - Lưu ý: "improvedAnswer" chỉ là phần bài sửa gợi ý sau khi chấm, TUYỆT ĐỐI KHÔNG làm thay đổi việc chấm điểm nghiêm túc các tiêu chí ở trên.',
     ...photoRules,
     '',
     questionBlocks.join('\n\n'),
@@ -385,6 +393,8 @@ function parseRubricAiGrade(
     !PLACEHOLDER_EVIDENCE_RE.test(normRecognizedText)
       ? rawRecognizedText.slice(0, 3000)
       : '';
+  const improvedAnswer =
+    typeof parsed.improvedAnswer === 'string' ? parsed.improvedAnswer.trim().slice(0, 4000) : '';
 
   // Grounding source:
   // - Text-only items: exact check against studentAnswer.
@@ -416,6 +426,7 @@ function parseRubricAiGrade(
       method: 'ai',
       provider: providerLabel,
       ...(validRecognizedText ? { recognizedText: validRecognizedText } : {}),
+      ...(improvedAnswer ? { improvedAnswer } : {}),
       feedback,
       strengths: toStringList(parsed.strengths),
       missingIdeas: toStringList(parsed.missingIdeas),
@@ -506,6 +517,7 @@ function parseRubricAiGrade(
     method: 'ai',
     provider: providerLabel,
     ...(validRecognizedText ? { recognizedText: validRecognizedText } : {}),
+    ...(improvedAnswer ? { improvedAnswer } : {}),
     feedback,
     strengths,
     missingIdeas,
@@ -738,9 +750,9 @@ async function gradeEssayBatch(
   }
 
   const prompt = buildBatchGradingPrompt(subjectName, nonEmptyItems);
-  // Provide generous output token headroom for batched JSON criteria + handwritten photo transcriptions.
-  const geminiMaxOutputTokens = Math.min(8192, 1800 * nonEmptyItems.length + photoCount * 400 + 1200);
-  const openAiMaxTokens = Math.min(4096, 900 * nonEmptyItems.length + 512);
+  // Provide generous output token headroom for batched JSON criteria, improvedAnswer, and handwritten photo transcriptions.
+  const geminiMaxOutputTokens = Math.min(8192, 2200 * nonEmptyItems.length + photoCount * 400 + 1400);
+  const openAiMaxTokens = Math.min(4096, 1200 * nonEmptyItems.length + 768);
   // With Gemma 4 thinkingLevel=MINIMAL, 2-item batches typically complete in ~15-22s;
   // cap per-attempt timeout at 38s so fallback to Gemini Flash still finishes well under maxDuration=60s.
   const timeoutMs = Math.min(38000, 26000 + nonEmptyItems.length * 3000 + photoCount * 2000);

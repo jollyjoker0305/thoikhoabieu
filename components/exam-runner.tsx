@@ -1293,6 +1293,23 @@ export function ExamRunner({
                     </p>
                   ) : null}
 
+                  {grade.improvedAnswer?.trim() ? (
+                    <div className="essay-improved-box">
+                      <div className="essay-improved-head">
+                        <strong className="essay-improved-title">✨ Bài sửa gợi ý (từ bài làm của em)</strong>
+                        <SpeakButton
+                          text={stripSpeechMarkers(grade.improvedAnswer.trim())}
+                          lang={subjectId === 'tieng-anh' ? 'en' : 'vi'}
+                          label="Nghe bài sửa"
+                          compact
+                        />
+                      </div>
+                      <p className="essay-improved-text">
+                        <RichText text={grade.improvedAnswer.trim()} />
+                      </p>
+                    </div>
+                  ) : null}
+
                   <details className="sample-answer-box" open>
                     <summary>Đáp án mẫu tham khảo</summary>
                     <div className="sample-answer-content">

@@ -150,6 +150,7 @@ export type EssayGradeResult = {
   method: 'ai' | 'keyword';
   provider?: string;
   recognizedText?: string;
+  improvedAnswer?: string;
   feedback: string;
   strengths: string[];
   missingIdeas: string[];
