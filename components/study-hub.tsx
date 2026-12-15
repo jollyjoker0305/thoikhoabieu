@@ -1,11 +1,16 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { SiteNav } from '@/components/site-nav';
 import { getPoolStats } from '@/lib/exam-generator';
 import { examSchedule, studySubjects } from '@/lib/study-data';
-import { emptyStudyProgress, loadStudyProgress, type StudyProgress } from '@/lib/study-progress';
+import {
+  emptyStudyProgress,
+  formatAttemptDateTime,
+  loadStudyProgress,
+  type StudyProgress,
+} from '@/lib/study-progress';
 
 function formatScore(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/\.?0+$/, '').replace('.', ',');
@@ -20,6 +25,11 @@ export function StudyHub() {
   }, []);
 
   const masteredSet = new Set(progress.mastered);
+  const subjectById = useMemo(
+    () => new Map(studySubjects.map((subject) => [subject.id, subject])),
+    [],
+  );
+  const recentAttempts = useMemo(() => progress.attempts.slice(0, 5), [progress.attempts]);
 
   return (
     <div className="page scene-page">
@@ -77,6 +87,59 @@ export function StudyHub() {
             </div>
           ) : null}
         </section>
+
+        {recentAttempts.length > 0 ? (
+          <section className="recent-attempts-card" aria-label="Lịch sử làm bài gần đây">
+            <div className="recent-attempts-head">
+              <h2>Lịch sử làm bài gần đây</h2>
+              <span className="study-pill study-pill-soft">{progress.attempts.length} bài đã lưu</span>
+            </div>
+            <div className="recent-attempts-list">
+              {recentAttempts.map((attempt) => {
+                const subj = subjectById.get(attempt.subjectId);
+                const pct = attempt.maxScore > 0 ? Math.round((attempt.score / attempt.maxScore) * 100) : 0;
+                const scoreTone = pct >= 80 ? 'is-good' : pct >= 50 ? 'is-mid' : 'is-low';
+                return (
+                  <Link
+                    key={attempt.id}
+                    href={`/on-tap/${attempt.subjectId}?attempt=${encodeURIComponent(attempt.id)}`}
+                    className="recent-attempt-item"
+                    style={
+                      subj
+                        ? {
+                            ['--subject-accent' as string]: subj.accent,
+                            ['--subject-soft' as string]: subj.accentSoft,
+                          }
+                        : undefined
+                    }
+                  >
+                    <span className="recent-attempt-icon" aria-hidden="true">
+                      {subj?.icon ?? '📝'}
+                    </span>
+                    <div className="recent-attempt-info">
+                      <div className="recent-attempt-top">
+                        <strong>{subj?.name ?? attempt.subjectId}</strong>
+                        <span className="recent-attempt-mode">
+                          {attempt.mode === 'sample' ? 'Đề minh họa' : 'Đề ngẫu nhiên'}
+                        </span>
+                      </div>
+                      <span className="recent-attempt-sub">
+                        {formatAttemptDateTime(attempt.submittedAt)}
+                        {' • '}
+                        {attempt.imperfectIds.length === 0
+                          ? 'Trọn điểm'
+                          : `${attempt.imperfectIds.length} câu chưa trọn điểm`}
+                      </span>
+                    </div>
+                    <span className={`history-score-badge ${scoreTone}`}>
+                      {formatScore(attempt.score)}/{formatScore(attempt.maxScore)} đ
+                    </span>
+                  </Link>
+                );
+              })}
+            </div>
+          </section>
+        ) : null}
 
         <section className="subject-grid" aria-label="Danh sách môn ôn tập">
           {studySubjects.map((subject) => {

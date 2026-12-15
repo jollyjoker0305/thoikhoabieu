@@ -2,28 +2,46 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { ExamRunner } from '@/components/exam-runner';
+import { ExamRunner, type ExamAttemptPayload } from '@/components/exam-runner';
 import { KnowledgeView } from '@/components/knowledge-view';
 import { SiteNav } from '@/components/site-nav';
 import { stopAllSpeech } from '@/components/voice-controls';
 import { generateRandomExam, getPoolStats } from '@/lib/exam-generator';
 import { studySubjects } from '@/lib/study-data';
 import {
+  deleteExamAttempt,
   emptyStudyProgress,
+  formatAttemptDateTime,
   loadStudyProgress,
-  recordExamScore,
+  saveExamAttempt,
   saveStudyProgress,
+  type ExamAttemptRecord,
   type StudyProgress,
 } from '@/lib/study-progress';
 import type { StudyExam, SubjectStudy } from '@/lib/study-types';
 
-type StudyMode = 'knowledge' | 'sample' | 'practice';
+type StudyMode = 'knowledge' | 'sample' | 'practice' | 'history';
+
+function formatScore(value: number): string {
+  return Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/\.?0+$/, '').replace('.', ',');
+}
+
+function clearAttemptQueryParam() {
+  if (typeof window === 'undefined') return;
+  const url = new URL(window.location.href);
+  if (!url.searchParams.has('attempt')) return;
+  url.searchParams.delete('attempt');
+  const nextUrl = `${url.pathname}${url.search}${url.hash}`;
+  window.history.replaceState(null, '', nextUrl);
+}
 
 export function StudySubjectClient({ subject }: { subject: SubjectStudy }) {
   const [mode, setMode] = useState<StudyMode>('knowledge');
   const [randomExam, setRandomExam] = useState<StudyExam | null>(null);
   const [rollCount, setRollCount] = useState(0);
   const [progress, setProgress] = useState<StudyProgress>(emptyStudyProgress);
+  const [reviewingAttempt, setReviewingAttempt] = useState<ExamAttemptRecord | null>(null);
+  const [practiceRetryLocked, setPracticeRetryLocked] = useState(false);
   const [aiStatus, setAiStatus] = useState<{ aiEnabled: boolean; provider: string | null }>({
     aiEnabled: false,
     provider: null,
@@ -46,14 +64,36 @@ export function StudySubjectClient({ subject }: { subject: SubjectStudy }) {
     return parts.join(', ');
   }, [poolStats]);
 
-  useEffect(() => {
-    setProgress(loadStudyProgress());
-  }, []);
+  const subjectAttempts = useMemo(
+    () => progress.attempts.filter((attempt) => attempt.subjectId === subject.id),
+    [progress.attempts, subject.id],
+  );
 
   useEffect(() => {
+    stopAllSpeech();
     setRandomExam(null);
     setRollCount(0);
-    stopAllSpeech();
+    setPracticeRetryLocked(false);
+
+    const loaded = loadStudyProgress();
+    setProgress(loaded);
+
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const attemptId = params.get('attempt');
+      if (attemptId) {
+        const matched = loaded.attempts.find(
+          (item) => item.id === attemptId && item.subjectId === subject.id,
+        );
+        if (matched) {
+          setMode('history');
+          setReviewingAttempt(matched);
+          return;
+        }
+      }
+    }
+
+    setReviewingAttempt(null);
   }, [subject.id]);
 
   useEffect(() => {
@@ -82,6 +122,13 @@ export function StudySubjectClient({ subject }: { subject: SubjectStudy }) {
 
   function switchMode(nextMode: StudyMode) {
     stopAllSpeech();
+    if (nextMode !== 'practice') {
+      setPracticeRetryLocked(false);
+    }
+    if (nextMode !== 'history') {
+      setReviewingAttempt(null);
+      clearAttemptQueryParam();
+    }
     if (nextMode === 'practice' && !randomExam) {
       setRandomExam(generateRandomExam(subject));
       setRollCount(1);
@@ -90,6 +137,7 @@ export function StudySubjectClient({ subject }: { subject: SubjectStudy }) {
   }
 
   function handleRollNewExam() {
+    if (practiceRetryLocked) return;
     stopAllSpeech();
     setRandomExam(generateRandomExam(subject));
     setRollCount((n) => n + 1);
@@ -108,9 +156,62 @@ export function StudySubjectClient({ subject }: { subject: SubjectStudy }) {
     });
   }
 
-  function handleExamGraded(examId: string, score: number, maxScore: number) {
-    const next = recordExamScore(examId, score, maxScore);
+  function handleAttemptSaved(payload: ExamAttemptPayload, examMode: 'sample' | 'practice') {
+    const attempt: ExamAttemptRecord = {
+      id: `${subject.id}-${examMode}-${payload.submittedAt}-${Math.random().toString(36).slice(2, 7)}`,
+      subjectId: subject.id,
+      examId: payload.examId,
+      examTitle: payload.examTitle,
+      mode: examMode,
+      submittedAt: payload.submittedAt,
+      score: payload.score,
+      maxScore: payload.maxScore,
+      objectiveScore: payload.objectiveScore,
+      objectiveMax: payload.objectiveMax,
+      essayScore: payload.essayScore,
+      essayMax: payload.essayMax,
+      examSnapshot: payload.examSnapshot,
+      mcqAnswers: payload.mcqAnswers,
+      tfAnswers: payload.tfAnswers,
+      essayAnswers: payload.essayAnswers,
+      essayGrades: payload.essayGrades,
+      imperfectIds: payload.imperfectIds,
+    };
+    const next = saveExamAttempt(attempt);
     setProgress(next);
+  }
+
+  function handleOpenAttempt(attempt: ExamAttemptRecord) {
+    stopAllSpeech();
+    setReviewingAttempt(attempt);
+    setMode('history');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function handleDeleteAttempt(attemptId: string) {
+    const next = deleteExamAttempt(attemptId);
+    setProgress(next);
+    if (reviewingAttempt?.id === attemptId) {
+      setReviewingAttempt(null);
+      clearAttemptQueryParam();
+    }
+  }
+
+  function handleExitHistoryReview() {
+    stopAllSpeech();
+    setReviewingAttempt(null);
+    clearAttemptQueryParam();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function handleStartNewExamFromHistory() {
+    stopAllSpeech();
+    setReviewingAttempt(null);
+    clearAttemptQueryParam();
+    setRandomExam(generateRandomExam(subject));
+    setRollCount((n) => n + 1);
+    setMode('practice');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
   return (
@@ -182,6 +283,20 @@ export function StudySubjectClient({ subject }: { subject: SubjectStudy }) {
               <strong>3. Luyện đề mới</strong>
               <span>Ngẫu nhiên từ kho {poolStats.totalPool} câu</span>
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={mode === 'history'}
+              className={mode === 'history' ? 'mode-tab active' : 'mode-tab'}
+              onClick={() => {
+                setReviewingAttempt(null);
+                clearAttemptQueryParam();
+                switchMode('history');
+              }}
+            >
+              <strong>4. Lịch sử làm bài ({subjectAttempts.length})</strong>
+              <span>{subjectAttempts.length > 0 ? 'Xem lại bài & giải thích' : 'Chưa có bài làm lưu'}</span>
+            </button>
           </div>
         </section>
 
@@ -199,7 +314,7 @@ export function StudySubjectClient({ subject }: { subject: SubjectStudy }) {
             subjectId={subject.id}
             exam={subject.sampleExam}
             aiStatus={aiStatus}
-            onExamGraded={handleExamGraded}
+            onAttemptSaved={(payload) => handleAttemptSaved(payload, 'sample')}
           />
         ) : null}
 
@@ -210,7 +325,17 @@ export function StudySubjectClient({ subject }: { subject: SubjectStudy }) {
                 <strong>🎲 Kho đề ngẫu nhiên (lần rút #{rollCount})</strong>
                 <p>Ngẫu nhiên từ kho {poolSummaryText}</p>
               </div>
-              <button type="button" className="btn btn-primary random-roll-btn" onClick={handleRollNewExam}>
+              <button
+                type="button"
+                className="btn btn-primary random-roll-btn"
+                disabled={practiceRetryLocked}
+                title={
+                  practiceRetryLocked
+                    ? 'Xem đủ giải thích các câu chưa trọn điểm để mở khóa tạo đề mới'
+                    : undefined
+                }
+                onClick={handleRollNewExam}
+              >
                 🎲 Tạo đề ngẫu nhiên mới
               </button>
             </div>
@@ -219,10 +344,120 @@ export function StudySubjectClient({ subject }: { subject: SubjectStudy }) {
               subjectId={subject.id}
               exam={randomExam}
               aiStatus={aiStatus}
-              onExamGraded={handleExamGraded}
+              onAttemptSaved={(payload) => handleAttemptSaved(payload, 'practice')}
               onGenerateNewExam={handleRollNewExam}
+              onRetryLockChange={setPracticeRetryLocked}
             />
           </div>
+        ) : null}
+
+        {mode === 'history' ? (
+          reviewingAttempt ? (
+            <ExamRunner
+              key={reviewingAttempt.id}
+              subjectId={subject.id}
+              exam={reviewingAttempt.examSnapshot}
+              aiStatus={aiStatus}
+              initialAttempt={reviewingAttempt}
+              onExitHistoryReview={handleExitHistoryReview}
+              onStartNewExamFromHistory={handleStartNewExamFromHistory}
+            />
+          ) : (
+            <section className="history-panel" aria-label="Lịch sử làm bài môn học">
+              <div className="history-panel-head">
+                <div>
+                  <h2>Lịch sử làm bài ({subjectAttempts.length})</h2>
+                  <p>Mỗi lần nộp bài hoàn chỉnh sẽ được lưu tự động trên máy này (tối đa 30 bài gần nhất).</p>
+                </div>
+              </div>
+
+              {subjectAttempts.length === 0 ? (
+                <div className="history-empty-state">
+                  <p>
+                    Chưa có bài làm nào được lưu cho môn <strong>{subject.name}</strong>.
+                  </p>
+                  <div className="history-empty-actions">
+                    <button type="button" className="btn btn-primary" onClick={() => switchMode('sample')}>
+                      Làm đề minh họa
+                    </button>
+                    <button type="button" className="btn" onClick={() => switchMode('practice')}>
+                      🎲 Luyện đề ngẫu nhiên
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="history-list">
+                  {subjectAttempts.map((attempt) => {
+                    const pct = attempt.maxScore > 0 ? Math.round((attempt.score / attempt.maxScore) * 100) : 0;
+                    const scoreTone = pct >= 80 ? 'is-good' : pct >= 50 ? 'is-mid' : 'is-low';
+                    return (
+                      <article key={attempt.id} className="history-card">
+                        <div className="history-card-main">
+                          <div className="history-card-top">
+                            <span
+                              className={
+                                attempt.mode === 'sample' ? 'study-pill' : 'study-pill study-pill-soft'
+                              }
+                            >
+                              {attempt.mode === 'sample' ? 'Đề minh họa' : 'Đề ngẫu nhiên'}
+                            </span>
+                            <span className="history-time">{formatAttemptDateTime(attempt.submittedAt)}</span>
+                          </div>
+
+                          <h3 className="history-card-title">{attempt.examTitle}</h3>
+
+                          <div className="history-card-meta">
+                            <span className={`history-score-badge ${scoreTone}`}>
+                              {formatScore(attempt.score)}/{formatScore(attempt.maxScore)} đ
+                            </span>
+                            {attempt.objectiveMax > 0 ? (
+                              <span className="history-meta-chip">
+                                TN: {formatScore(attempt.objectiveScore)}/{formatScore(attempt.objectiveMax)} đ
+                              </span>
+                            ) : null}
+                            {attempt.essayMax > 0 ? (
+                              <span className="history-meta-chip">
+                                TL: {formatScore(attempt.essayScore)}/{formatScore(attempt.essayMax)} đ
+                              </span>
+                            ) : null}
+                            <span
+                              className={
+                                attempt.imperfectIds.length === 0
+                                  ? 'history-meta-chip is-perfect'
+                                  : 'history-meta-chip is-imperfect'
+                              }
+                            >
+                              {attempt.imperfectIds.length === 0
+                                ? '✓ Trọn điểm'
+                                : `${attempt.imperfectIds.length} câu chưa trọn điểm`}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="history-card-actions">
+                          <button
+                            type="button"
+                            className="btn btn-primary"
+                            onClick={() => handleOpenAttempt(attempt)}
+                          >
+                            Xem lại bài
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-quiet history-delete-btn"
+                            aria-label={`Xóa bài làm lúc ${formatAttemptDateTime(attempt.submittedAt)}`}
+                            onClick={() => handleDeleteAttempt(attempt.id)}
+                          >
+                            Xóa
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          )
         ) : null}
       </main>
     </div>

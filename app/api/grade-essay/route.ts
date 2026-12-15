@@ -1,19 +1,55 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { gradeEssayByKeywords, roundQuarter } from '@/lib/essay-grader';
-import { callGeminiGenerateContent, isGeminiSuccess } from '@/lib/gemini-client';
+import { gradeEssayByKeywords, normalizeVietnamese, roundQuarter } from '@/lib/essay-grader';
+import {
+  callGeminiGenerateContent,
+  formatGeminiProviderLabel,
+  getDefaultGeminiDisplayLabel,
+  isGeminiSuccess,
+} from '@/lib/gemini-client';
 import { findEssayQuestion } from '@/lib/study-data';
 import type { EssayGradeResult, EssayQuestion } from '@/lib/study-types';
 
+export const maxDuration = 60;
+
+type AiRawCriterion = {
+  index?: unknown;
+  awarded?: unknown;
+  status?: unknown;
+  evidence?: unknown;
+  note?: unknown;
+};
+
 type AiRawGrade = {
+  questionId?: unknown;
+  criteria?: unknown;
   score?: unknown;
   feedback?: unknown;
   strengths?: unknown;
   missingIdeas?: unknown;
 };
 
+type AiRawBatchResponse = AiRawGrade & {
+  grades?: unknown;
+};
+
+type ResolvedEssayItem = {
+  questionId: string;
+  question: EssayQuestion;
+  studentAnswer: string;
+  criterionMaxPoints: number[];
+};
+
 const RATE_WINDOW_MS = 10 * 60 * 1000;
 const RATE_LIMIT = 40;
+const MAX_BATCH_ITEMS = 20;
 const ipHits = new Map<string, number[]>();
+
+const AI_FALLBACK_ERROR_NOTE = '(AI tạm lỗi, hệ thống đã chấm dự phòng bằng từ khóa.)';
+const AI_FALLBACK_RATE_LIMIT_NOTE =
+  '(AI đang tạm nghỉ do giới hạn lượt chấm, hệ thống đã chấm dự phòng bằng từ khóa.)';
+
+const PLACEHOLDER_EVIDENCE_RE =
+  /^(khong\s*(co|neu|de cap|viet|thay|tim thay)|chua\s*(co|neu|de cap|viet)|none|n\/a|null|empty|-+|\.+)$/i;
 
 function isRateLimited(ip: string): boolean {
   const now = Date.now();
@@ -28,132 +64,221 @@ function isRateLimited(ip: string): boolean {
 }
 
 function activeProvider(): { id: 'gemini' | 'groq' | 'openrouter'; label: string } | null {
-  if (process.env.GEMINI_API_KEY?.trim()) return { id: 'gemini', label: 'Google Gemini' };
+  if (process.env.GEMINI_API_KEY?.trim()) {
+    return { id: 'gemini', label: getDefaultGeminiDisplayLabel(true) };
+  }
   if (process.env.GROQ_API_KEY?.trim()) return { id: 'groq', label: 'Groq Llama' };
   if (process.env.OPENROUTER_API_KEY?.trim()) return { id: 'openrouter', label: 'OpenRouter' };
   return null;
 }
 
-function buildGradingPrompt(subjectName: string, question: EssayQuestion, studentAnswer: string): string {
-  const rubricText = question.rubric
-    .map((r, i) => `${i + 1}. (${r.weight} phần) ${r.label} [từ khóa gợi ý: ${r.keywords.join(', ')}]`)
-    .join('\n');
-
-  const cleanSample = question.sampleAnswer.replace(/\[\[|\]\]/g, '');
-
-  return [
-    `Bạn là giáo viên THCS chấm bài tự luận môn ${subjectName} lớp 6 một cách công bằng, khuyến khích học sinh.`,
-    `Thang điểm tối đa của câu này: ${question.points} điểm (làm tròn đến 0.25 điểm).`,
-    '',
-    `Đề bài: ${question.prompt}`,
-    question.passage ? `Tư liệu/Đoạn trích:\n${question.passage.content}` : '',
-    '',
-    `Đáp án mẫu:\n${cleanSample}`,
-    '',
-    `Tiêu chí chấm điểm:\n${rubricText}`,
-    '',
-    `Bài làm của học sinh:\n"""\n${studentAnswer.slice(0, 2500)}\n"""`,
-    '',
-    'Hãy chấm theo ý nghĩa (không bắt bẻ chính tả nhỏ hoặc cách diễn đạt khác nếu đúng ý).',
-    'Chỉ trả về DUY NHẤT một JSON object hợp lệ (không markdown, không giải thích ngoài JSON) theo cấu trúc:',
-    '{',
-    `  "score": <số từ 0 đến ${question.points}, bội số của 0.25>,`,
-    '  "feedback": "<1-2 câu nhận xét ngắn gọn, thân thiện bằng tiếng Việt>",',
-    '  "strengths": ["<ý đúng học sinh đã nêu>", ...],',
-    '  "missingIdeas": ["<ý quan trọng còn thiếu hoặc sai>", ...]',
-    '}',
-  ]
-    .filter(Boolean)
-    .join('\n');
+function formatPoints(value: number): string {
+  const rounded = Math.round(value * 100) / 100;
+  return String(rounded);
 }
 
-function extractJsonObject(raw: string): AiRawGrade | null {
-  const trimmed = raw.trim();
-  try {
-    return JSON.parse(trimmed) as AiRawGrade;
-  } catch {
-    const start = trimmed.indexOf('{');
-    const end = trimmed.lastIndexOf('}');
-    if (start >= 0 && end > start) {
-      try {
-        return JSON.parse(trimmed.slice(start, end + 1)) as AiRawGrade;
-      } catch {
-        return null;
-      }
+function computeCriterionMaxPoints(question: EssayQuestion): number[] {
+  const rubric = question.rubric;
+  if (rubric.length === 0) return [];
+
+  const totalWeight = rubric.reduce((sum, item) => sum + (item.weight > 0 ? item.weight : 0), 0);
+  if (totalWeight <= 0) {
+    const even = Math.round((question.points / rubric.length) * 100) / 100;
+    const result = rubric.map(() => even);
+    const sum = result.reduce((a, b) => a + b, 0);
+    const diff = Math.round((question.points - sum) * 100) / 100;
+    if (diff !== 0) {
+      result[result.length - 1] = Math.max(0, Math.round((result[result.length - 1] + diff) * 100) / 100);
     }
-    return null;
-  }
-}
-
-async function callGemini(prompt: string): Promise<{ text: string; model: string } | null> {
-  const result = await callGeminiGenerateContent(
-    {
-      contents: [{ parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature: 0.2,
-        maxOutputTokens: 1024,
-        responseMimeType: 'application/json',
-      },
-    },
-    {
-      timeoutMs: 14000,
-    },
-  );
-
-  if (isGeminiSuccess(result)) {
     return result;
   }
 
-  const tried = result.triedModels?.length ? result.triedModels.join(', ') : 'none';
-  console.warn(
-    `[grade-essay] Gemini failed (status=${result.errorStatus}, tried=[${tried}]): ${result.errorMessage}`,
+  const rounded = rubric.map(
+    (item) => Math.round((((item.weight > 0 ? item.weight : 0) / totalWeight) * question.points) * 100) / 100,
   );
+  const sumRounded = rounded.reduce((a, b) => a + b, 0);
+  const diff = Math.round((question.points - sumRounded) * 100) / 100;
+
+  if (diff !== 0 && rounded.length > 0) {
+    let targetIdx = rounded.length - 1;
+    let maxVal = -1;
+    for (let i = 0; i < rounded.length; i += 1) {
+      if (rounded[i] > maxVal) {
+        maxVal = rounded[i];
+        targetIdx = i;
+      }
+    }
+    rounded[targetIdx] = Math.max(0, Math.round((rounded[targetIdx] + diff) * 100) / 100);
+  }
+
+  return rounded;
+}
+
+function buildBatchGradingPrompt(subjectName: string, items: ResolvedEssayItem[]): string {
+  const hasRubriclessItem = items.some((item) => item.question.rubric.length === 0);
+
+  const questionBlocks = items.map((item, idx) => {
+    const { questionId, question, studentAnswer, criterionMaxPoints } = item;
+    const cleanSample = question.sampleAnswer.replace(/\[\[|\]\]/g, '');
+    const lines: string[] = [
+      `=== CÂU ${idx + 1} | questionId: "${questionId}" | Thang điểm tối đa: ${formatPoints(question.points)} điểm ===`,
+      `Đề bài: ${question.prompt}`,
+    ];
+
+    if (question.passage) {
+      lines.push(`Tư liệu/Đoạn trích:\n${question.passage.content}`);
+    }
+
+    lines.push(`Đáp án mẫu:\n${cleanSample}`);
+
+    if (question.rubric.length > 0) {
+      const rubricText = question.rubric
+        .map((r, i) => `  - Tiêu chí ${i + 1} (tối đa ${formatPoints(criterionMaxPoints[i])} điểm): ${r.label}`)
+        .join('\n');
+      lines.push(
+        `Barem chấm điểm (${question.rubric.length} tiêu chí, tổng ${formatPoints(question.points)} điểm):\n${rubricText}`,
+      );
+    } else {
+      lines.push(
+        `Câu này không chia tiêu chí phụ: chấm trực tiếp "score" từ 0 đến ${formatPoints(question.points)} (bội số của 0.25), kèm "strengths" và "missingIdeas".`,
+      );
+    }
+
+    lines.push(`Bài làm của học sinh:\n"""\n${studentAnswer.slice(0, 2500)}\n"""`);
+    return lines.join('\n');
+  });
+
+  const schemaLines = [
+    '{',
+    '  "grades": [',
+    '    {',
+    '      "questionId": "<đúng questionId của từng câu hỏi>",',
+    '      "criteria": [',
+    '        {',
+    '          "index": 1,',
+    '          "awarded": 0,',
+    '          "status": "full" | "partial" | "missing",',
+    '          "evidence": "<trích ngắn nguyên văn từ bài làm của học sinh chứng minh trực tiếp cho tiêu chí; để chuỗi rỗng \\"\\" nếu học sinh KHÔNG viết>",',
+    '          "note": "<1 câu ngắn giải thích đạt hoặc thiếu gì>"',
+    '        }',
+    '      ],',
+    ...(hasRubriclessItem
+      ? [
+          '      "score": 0,',
+          '      "strengths": ["<chỉ dùng cho câu không có barem tiêu chí>"],',
+          '      "missingIdeas": ["<chỉ dùng cho câu không có barem tiêu chí>"],',
+        ]
+      : []),
+    '      "feedback": "<1-2 câu nhận xét trung thực, nêu đúng phần đạt và phần thiếu lớn nhất>"',
+    '    }',
+    '  ]',
+    '}',
+  ];
+
+  return [
+    `Bạn là giáo viên THCS chấm ${items.length} câu tự luận môn ${subjectName} lớp 6 một cách NGHIÊM TÚC, CHÍNH XÁC và KHÁCH QUAN theo đúng barem điểm.`,
+    '',
+    'NGUYÊN TẮC CHẤM BẮT BUỘC (TUÂN THỦ TUYỆT ĐỐI CHO TỪNG CÂU):',
+    '1. Chấm độc lập từng câu hỏi và từng tiêu chí theo đúng barem. KHÔNG tặng điểm, KHÔNG châm chước, KHÔNG tự suy diễn ý học sinh không viết ra.',
+    '2. TUYỆT ĐỐI KHÔNG TỰ SUY DIỄN Ý NGẦM HIỂU:',
+    '   - Nếu học sinh chỉ liệt kê tên món ăn/thực phẩm (ví dụ: "cơm trắng, thịt kho, canh bí đao, bưởi") mà KHÔNG viết rõ vai trò đối với sức khỏe hay nhóm chất dinh dưỡng thì các tiêu chí về vai trò/nhóm chất dinh dưỡng BẮT BUỘC 0 điểm ("status": "missing", "evidence": "").',
+    '   - Nếu học sinh chỉ viết tên món ăn (ví dụ: "canh miso, cơm rang thịt bò") mà KHÔNG viết rõ các nhóm chất dinh dưỡng và KHÔNG nêu rõ phương pháp chế biến thì các tiêu chí về nhóm chất dinh dưỡng và phương pháp chế biến BẮT BUỘC 0 điểm ("status": "missing", "evidence": ""). Các từ nằm trong tên món ăn (như "rang" trong "cơm rang", "kho" trong "thịt kho", "luộc" trong "trứng luộc", "xào" trong "rau muống xào", "canh" trong "canh miso") CHỈ là tên món ăn, KHÔNG được tính là đã nêu phương pháp chế biến nếu học sinh không chỉ rõ phương pháp chế biến.',
+    '   - Chỉ cho điểm một tiêu chí khi trong bài làm của CHÍNH câu đó có nội dung TRỰC TIẾP trả lời đúng yêu cầu của tiêu chí đó. Không lấy ý từ câu này chấm cho câu khác.',
+    '3. Trường "evidence" PHẢI trích ngắn nguyên văn từ bài làm của học sinh ở chính câu đó chứng minh trực tiếp cho tiêu chí (KHÔNG chép từ đáp án mẫu, KHÔNG tự diễn giải thêm). Nếu học sinh KHÔNG viết ý của tiêu chí này thì BẮT BUỘC để "evidence": "", "status": "missing", "awarded": 0.',
+    '4. Nếu học sinh chỉ đáp ứng đúng một phần của tiêu chí thì chấm "status": "partial" và cho điểm tỷ lệ phù hợp (nhỏ hơn điểm tối đa của tiêu chí). Chỉ chấm "status": "full" khi đáp ứng đầy đủ yêu cầu của tiêu chí.',
+    '5. Chấp nhận cách diễn đạt khác đáp án mẫu hoặc lỗi chính tả nhỏ NẾU học sinh thực sự đã viết rõ đúng ý của tiêu chí.',
+    '6. Giữ "note" và "feedback" ngắn gọn, súc tích (1 câu/mục).',
+    '',
+    questionBlocks.join('\n\n'),
+    '',
+    `Chỉ trả về DUY NHẤT một JSON object hợp lệ (không markdown, không giải thích ngoài JSON) gồm đủ ${items.length} phần tử trong mảng "grades" (đúng questionId và đủ số tiêu chí của từng câu) theo cấu trúc:`,
+    ...schemaLines,
+  ].join('\n');
+}
+
+function stripMarkdownCodeFences(raw: string): string {
+  const trimmed = raw.trim();
+  const fenced = trimmed.match(/^```(?:json)?\s*\r?\n?([\s\S]*?)\r?\n?```$/i);
+  if (fenced && fenced[1]) {
+    return fenced[1].trim();
+  }
+  return trimmed;
+}
+
+function extractJsonObject(raw: string): AiRawBatchResponse | null {
+  const cleaned = stripMarkdownCodeFences(raw);
+  try {
+    const direct = JSON.parse(cleaned);
+    if (direct && typeof direct === 'object' && !Array.isArray(direct)) {
+      return direct as AiRawBatchResponse;
+    }
+  } catch {
+    // Try extracting the outermost JSON object below
+  }
+  const start = cleaned.indexOf('{');
+  const end = cleaned.lastIndexOf('}');
+  if (start >= 0 && end > start) {
+    try {
+      const sliced = JSON.parse(cleaned.slice(start, end + 1));
+      if (sliced && typeof sliced === 'object' && !Array.isArray(sliced)) {
+        return sliced as AiRawBatchResponse;
+      }
+    } catch {
+      return null;
+    }
+  }
   return null;
 }
 
-async function callOpenAiCompatible(
-  url: string,
-  apiKey: string,
-  model: string,
-  prompt: string,
-  extraHeaders?: Record<string, string>,
-): Promise<{ text: string; model: string } | null> {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 14000);
-  try {
-    const res = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`,
-        ...extraHeaders,
-      },
-      body: JSON.stringify({
-        model,
-        temperature: 0.2,
-        max_tokens: 512,
-        messages: [
-          {
-            role: 'system',
-            content: 'Bạn là giáo viên chấm bài tự luận lớp 6. Chỉ trả về JSON hợp lệ theo yêu cầu.',
-          },
-          { role: 'user', content: prompt },
-        ],
-      }),
-      signal: controller.signal,
-    });
-    if (!res.ok) return null;
-    const data = (await res.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
-    };
-    const text = data.choices?.[0]?.message?.content;
-    if (text) return { text, model };
-    return null;
-  } catch {
-    return null;
-  } finally {
-    clearTimeout(timer);
+function extractTokens(text: string): string[] {
+  const norm = normalizeVietnamese(text);
+  return norm.match(/[a-z0-9]+/g) ?? [];
+}
+
+function isValidGroundedEvidence(evidence: string, studentAnswer: string): boolean {
+  const trimmed = evidence.trim();
+  if (!trimmed) return false;
+
+  const normEvidence = normalizeVietnamese(trimmed);
+  if (!normEvidence || PLACEHOLDER_EVIDENCE_RE.test(normEvidence)) {
+    return false;
   }
+
+  const evTokens = extractTokens(trimmed);
+  if (evTokens.length === 0) return false;
+
+  const ansTokenSet = new Set(extractTokens(studentAnswer));
+  let matched = 0;
+  for (const token of evTokens) {
+    if (ansTokenSet.has(token)) {
+      matched += 1;
+    }
+  }
+
+  return matched > 0 && matched / evTokens.length >= 0.5;
+}
+
+function normalizeStatus(value: unknown): 'full' | 'partial' | 'missing' | null {
+  if (typeof value !== 'string') return null;
+  const lower = value.trim().toLowerCase();
+  if (lower === 'full' || lower === 'partial' || lower === 'missing') {
+    return lower;
+  }
+  return null;
+}
+
+function buildDefaultAiFeedback(score: number, maxScore: number): string {
+  const ratio = maxScore > 0 ? score / maxScore : 0;
+  if (ratio >= 0.85) {
+    return 'Bài làm đáp ứng tốt các yêu cầu trọng tâm theo barem.';
+  }
+  if (ratio >= 0.5) {
+    return 'Bài làm đạt được một phần ý chính, em cần bổ sung thêm các tiêu chí còn thiếu bên dưới.';
+  }
+  if (score > 0) {
+    return 'Bài làm mới đáp ứng được một phần nhỏ yêu cầu, còn thiếu nhiều ý quan trọng theo barem.';
+  }
+  return 'Bài làm chưa đáp ứng các tiêu chí chấm điểm của câu hỏi. Em hãy đối chiếu với đáp án mẫu và bổ sung đầy đủ nhé.';
 }
 
 function toStringList(value: unknown): string[] {
@@ -165,6 +290,447 @@ function toStringList(value: unknown): string[] {
     .slice(0, 6);
 }
 
+function parseRubricAiGrade(
+  parsed: AiRawGrade,
+  question: EssayQuestion,
+  studentAnswer: string,
+  criterionMaxPoints: number[],
+  providerLabel: string,
+): EssayGradeResult | null {
+  if (question.rubric.length === 0) {
+    const numericScore = typeof parsed.score === 'number' ? parsed.score : Number(parsed.score);
+    if (!Number.isFinite(numericScore)) {
+      return null;
+    }
+    const score = Math.max(0, Math.min(question.points, roundQuarter(numericScore)));
+    const feedback =
+      typeof parsed.feedback === 'string' && parsed.feedback.trim()
+        ? parsed.feedback.trim()
+        : buildDefaultAiFeedback(score, question.points);
+
+    return {
+      score,
+      maxScore: question.points,
+      method: 'ai',
+      provider: providerLabel,
+      feedback,
+      strengths: toStringList(parsed.strengths),
+      missingIdeas: toStringList(parsed.missingIdeas),
+      matchedKeywords: [],
+    };
+  }
+
+  if (!Array.isArray(parsed.criteria) || parsed.criteria.length === 0) {
+    return null;
+  }
+
+  const criteriaByIndex = new Map<number, AiRawCriterion>();
+  parsed.criteria.forEach((entry, arrIdx) => {
+    if (!entry || typeof entry !== 'object') return;
+    const item = entry as AiRawCriterion;
+    const rawIdx = typeof item.index === 'number' ? item.index : Number(item.index);
+    const resolvedIdx =
+      Number.isInteger(rawIdx) && rawIdx >= 1 && rawIdx <= question.rubric.length
+        ? rawIdx
+        : arrIdx + 1;
+    if (resolvedIdx >= 1 && resolvedIdx <= question.rubric.length && !criteriaByIndex.has(resolvedIdx)) {
+      criteriaByIndex.set(resolvedIdx, item);
+    }
+  });
+
+  if (criteriaByIndex.size === 0) {
+    return null;
+  }
+
+  const strengths: string[] = [];
+  const missingIdeas: string[] = [];
+  let totalAwarded = 0;
+
+  for (let i = 0; i < question.rubric.length; i += 1) {
+    const criterion = question.rubric[i];
+    const maxPts = criterionMaxPoints[i] ?? 0;
+    const raw = criteriaByIndex.get(i + 1);
+
+    const rawAwarded = typeof raw?.awarded === 'number' ? raw.awarded : Number(raw?.awarded);
+    let awarded = Number.isFinite(rawAwarded) ? Math.max(0, Math.min(maxPts, rawAwarded)) : 0;
+
+    const evidence = typeof raw?.evidence === 'string' ? raw.evidence.trim() : '';
+    const note = typeof raw?.note === 'string' ? raw.note.trim() : '';
+    let status = normalizeStatus(raw?.status);
+    if (!status) {
+      if (awarded <= 0) status = 'missing';
+      else if (awarded >= maxPts - 0.001) status = 'full';
+      else status = 'partial';
+    }
+
+    let forcedZero = false;
+    if (status === 'missing' || !isValidGroundedEvidence(evidence, studentAnswer)) {
+      if (awarded > 0) forcedZero = true;
+      awarded = 0;
+      status = 'missing';
+    } else if (status === 'partial' && awarded >= maxPts - 0.001 && maxPts > 0) {
+      awarded = Math.max(0, Math.round(maxPts * 0.5 * 100) / 100);
+    } else if (awarded <= 0) {
+      awarded = 0;
+      status = 'missing';
+    }
+
+    awarded = Math.max(0, Math.min(maxPts, Math.round(awarded * 100) / 100));
+    totalAwarded += awarded;
+
+    if (awarded > 0) {
+      strengths.push(`${criterion.label} (${formatPoints(awarded)}/${formatPoints(maxPts)}đ)`);
+    }
+
+    if (awarded < maxPts - 0.001) {
+      if (forcedZero || !note) {
+        missingIdeas.push(criterion.label);
+      } else {
+        missingIdeas.push(`${criterion.label} — ${note}`);
+      }
+    }
+  }
+
+  const score = Math.max(0, Math.min(question.points, roundQuarter(totalAwarded)));
+  const feedback =
+    typeof parsed.feedback === 'string' && parsed.feedback.trim()
+      ? parsed.feedback.trim()
+      : buildDefaultAiFeedback(score, question.points);
+
+  return {
+    score,
+    maxScore: question.points,
+    method: 'ai',
+    provider: providerLabel,
+    feedback,
+    strengths,
+    missingIdeas,
+    matchedKeywords: [],
+  };
+}
+
+function mapBatchGradesByQuestionId(
+  parsed: AiRawBatchResponse,
+  expectedItems: ResolvedEssayItem[],
+): Map<string, AiRawGrade> {
+  const byExactId = new Map<string, AiRawGrade>();
+  const byLowerId = new Map<string, AiRawGrade>();
+  const rawList: AiRawGrade[] = [];
+
+  if (Array.isArray(parsed.grades)) {
+    for (const entry of parsed.grades) {
+      if (!entry || typeof entry !== 'object') continue;
+      const item = entry as AiRawGrade;
+      rawList.push(item);
+      if (typeof item.questionId === 'string' && item.questionId.trim()) {
+        const key = item.questionId.trim();
+        if (!byExactId.has(key)) byExactId.set(key, item);
+        const lower = key.toLowerCase();
+        if (!byLowerId.has(lower)) byLowerId.set(lower, item);
+      }
+    }
+  } else if (
+    expectedItems.length === 1 &&
+    (Array.isArray(parsed.criteria) || parsed.score !== undefined)
+  ) {
+    // Graceful fallback if the model returned a single flat grade object for a 1-item batch
+    byExactId.set(expectedItems[0].questionId, parsed);
+  }
+
+  const resolved = new Map<string, AiRawGrade>();
+  for (const item of expectedItems) {
+    const exact = byExactId.get(item.questionId);
+    if (exact) {
+      resolved.set(item.questionId, exact);
+      continue;
+    }
+    const lower = byLowerId.get(item.questionId.toLowerCase());
+    if (lower) {
+      resolved.set(item.questionId, lower);
+    }
+  }
+
+  // If single item and model omitted questionId inside grades[0]
+  if (expectedItems.length === 1 && resolved.size === 0 && rawList.length === 1) {
+    resolved.set(expectedItems[0].questionId, rawList[0]);
+  }
+
+  return resolved;
+}
+
+type AiCallResult =
+  | { ok: true; text: string; model: string }
+  | { ok: false; reason: string };
+
+async function callGemini(
+  prompt: string,
+  maxOutputTokens: number,
+  timeoutMs: number,
+): Promise<AiCallResult> {
+  const result = await callGeminiGenerateContent(
+    {
+      contents: [{ parts: [{ text: prompt }] }],
+      generationConfig: {
+        temperature: 0.1,
+        maxOutputTokens,
+        responseMimeType: 'application/json',
+      },
+    },
+    {
+      preferGemma: true,
+      timeoutMs,
+    },
+  );
+
+  if (isGeminiSuccess(result)) {
+    return { ok: true, text: result.text, model: result.model };
+  }
+
+  const tried = result.triedModels?.length ? result.triedModels.join(', ') : 'none';
+  const reason = `status=${result.errorStatus} tried=[${tried}] ${result.errorMessage}`;
+  return { ok: false, reason };
+}
+
+async function callOpenAiCompatible(
+  url: string,
+  apiKey: string,
+  model: string,
+  prompt: string,
+  maxTokens: number,
+  timeoutMs: number,
+  extraHeaders?: Record<string, string>,
+): Promise<AiCallResult> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const startedAt = Date.now();
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+        ...extraHeaders,
+      },
+      body: JSON.stringify({
+        model,
+        temperature: 0.1,
+        max_tokens: maxTokens,
+        messages: [
+          {
+            role: 'system',
+            content:
+              'Bạn là giáo viên chấm bài tự luận lớp 6 nghiêm túc, đúng barem, không tặng điểm, không suy diễn ý học sinh không viết. Chỉ trả về JSON hợp lệ theo đúng cấu trúc yêu cầu.',
+          },
+          { role: 'user', content: prompt },
+        ],
+      }),
+      signal: controller.signal,
+    });
+    const elapsedMs = Date.now() - startedAt;
+    if (!res.ok) {
+      return { ok: false, reason: `model=${model} HTTP ${res.status} in ${elapsedMs}ms` };
+    }
+    const data = (await res.json()) as {
+      choices?: Array<{ message?: { content?: string } }>;
+    };
+    const text = data.choices?.[0]?.message?.content;
+    if (text) return { ok: true, text, model };
+    return { ok: false, reason: `model=${model} empty response in ${elapsedMs}ms` };
+  } catch (err) {
+    const elapsedMs = Date.now() - startedAt;
+    const isAbort = err instanceof Error && err.name === 'AbortError';
+    return {
+      ok: false,
+      reason: isAbort
+        ? `model=${model} TIMEOUT after ${elapsedMs}ms`
+        : `model=${model} network error in ${elapsedMs}ms`,
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function buildKeywordFallback(
+  studentAnswer: string,
+  question: EssayQuestion,
+  note?: string,
+): EssayGradeResult {
+  const fallback = gradeEssayByKeywords(studentAnswer, question);
+  if (!note) return fallback;
+  return {
+    ...fallback,
+    feedback: `${fallback.feedback} ${note}`.trim(),
+  };
+}
+
+async function gradeEssayBatch(
+  request: NextRequest,
+  subjectId: string,
+  examId: string,
+  subjectName: string,
+  resolvedItems: ResolvedEssayItem[],
+): Promise<Record<string, EssayGradeResult>> {
+  const startedAt = Date.now();
+  const results: Record<string, EssayGradeResult> = {};
+  const nonEmptyItems: ResolvedEssayItem[] = [];
+
+  for (const item of resolvedItems) {
+    if (!item.studentAnswer.trim()) {
+      // Empty answer -> instant 0-point result without spending AI tokens
+      results[item.questionId] = gradeEssayByKeywords(item.studentAnswer, item.question);
+    } else {
+      nonEmptyItems.push(item);
+    }
+  }
+
+  const provider = activeProvider();
+  console.info(
+    `[grade-essay] subject=${subjectId} exam=${examId} total=${resolvedItems.length} nonEmpty=${nonEmptyItems.length} provider=${provider?.id ?? 'none'}`,
+  );
+
+  if (nonEmptyItems.length === 0) {
+    console.info(
+      `[grade-essay] subject=${subjectId} exam=${examId} skipped AI (all ${resolvedItems.length} answer(s) blank)`,
+    );
+    return results;
+  }
+
+  // No AI provider configured -> use keyword grader directly
+  if (!provider) {
+    console.warn(
+      `[grade-essay] subject=${subjectId} exam=${examId} fallback=keyword reason="no AI API key configured"`,
+    );
+    for (const item of nonEmptyItems) {
+      results[item.questionId] = gradeEssayByKeywords(item.studentAnswer, item.question);
+    }
+    return results;
+  }
+
+  const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local';
+  if (isRateLimited(ip)) {
+    console.warn(
+      `[grade-essay] subject=${subjectId} exam=${examId} fallback=keyword reason="rate limit exceeded (${RATE_LIMIT} req/${RATE_WINDOW_MS / 60000}m)"`,
+    );
+    for (const item of nonEmptyItems) {
+      results[item.questionId] = buildKeywordFallback(
+        item.studentAnswer,
+        item.question,
+        AI_FALLBACK_RATE_LIMIT_NOTE,
+      );
+    }
+    return results;
+  }
+
+  const prompt = buildBatchGradingPrompt(subjectName, nonEmptyItems);
+  // Provide generous output token headroom for batched JSON criteria while capping sensibly.
+  const geminiMaxOutputTokens = Math.min(8192, 1800 * nonEmptyItems.length + 1200);
+  const openAiMaxTokens = Math.min(4096, 900 * nonEmptyItems.length + 512);
+  // With Gemma 4 thinkingLevel=MINIMAL, 2-item batches typically complete in ~15-22s;
+  // cap per-attempt timeout at 36s so fallback to Gemini Flash still finishes well under maxDuration=60s.
+  const timeoutMs = Math.min(36000, 26000 + nonEmptyItems.length * 3000);
+
+  let aiResult: AiCallResult;
+
+  if (provider.id === 'gemini') {
+    aiResult = await callGemini(prompt, geminiMaxOutputTokens, timeoutMs);
+  } else if (provider.id === 'groq') {
+    aiResult = await callOpenAiCompatible(
+      'https://api.groq.com/openai/v1/chat/completions',
+      process.env.GROQ_API_KEY!.trim(),
+      process.env.GROQ_MODEL?.trim() || 'llama-3.3-70b-versatile',
+      prompt,
+      openAiMaxTokens,
+      timeoutMs,
+    );
+  } else {
+    aiResult = await callOpenAiCompatible(
+      'https://openrouter.ai/api/v1/chat/completions',
+      process.env.OPENROUTER_API_KEY!.trim(),
+      process.env.OPENROUTER_MODEL?.trim() || 'openrouter/free',
+      prompt,
+      openAiMaxTokens,
+      timeoutMs,
+      { 'X-Title': 'On tap lop 6A01' },
+    );
+  }
+
+  if (!aiResult.ok) {
+    console.warn(
+      `[grade-essay] subject=${subjectId} exam=${examId} fallback=keyword reason="AI provider failed: ${aiResult.reason}"`,
+    );
+    for (const item of nonEmptyItems) {
+      results[item.questionId] = buildKeywordFallback(
+        item.studentAnswer,
+        item.question,
+        AI_FALLBACK_ERROR_NOTE,
+      );
+    }
+    return results;
+  }
+
+  const parsed = extractJsonObject(aiResult.text);
+  if (!parsed) {
+    console.warn(
+      `[grade-essay] subject=${subjectId} exam=${examId} model=${aiResult.model} fallback=keyword reason="failed to parse AI batch JSON response"`,
+    );
+    for (const item of nonEmptyItems) {
+      results[item.questionId] = buildKeywordFallback(
+        item.studentAnswer,
+        item.question,
+        AI_FALLBACK_ERROR_NOTE,
+      );
+    }
+    return results;
+  }
+
+  const providerLabel =
+    provider.id === 'gemini'
+      ? formatGeminiProviderLabel(aiResult.model)
+      : aiResult.model
+        ? `${provider.label} (${aiResult.model})`
+        : provider.label;
+
+  const rawGradesById = mapBatchGradesByQuestionId(parsed, nonEmptyItems);
+  let aiGradedCount = 0;
+  const scoreSummary: string[] = [];
+
+  for (const item of nonEmptyItems) {
+    const rawGrade = rawGradesById.get(item.questionId);
+    const parsedGrade = rawGrade
+      ? parseRubricAiGrade(
+          rawGrade,
+          item.question,
+          item.studentAnswer,
+          item.criterionMaxPoints,
+          providerLabel,
+        )
+      : null;
+
+    if (parsedGrade) {
+      results[item.questionId] = parsedGrade;
+      aiGradedCount += 1;
+      scoreSummary.push(`${item.questionId}=${parsedGrade.score}/${parsedGrade.maxScore}`);
+    } else {
+      console.warn(
+        `[grade-essay] subject=${subjectId} exam=${examId} questionId=${item.questionId} model=${aiResult.model} fallback=keyword reason="${rawGrade ? 'invalid rubric payload in AI JSON' : 'questionId missing in AI batch JSON'}"`,
+      );
+      const fallbackGrade = buildKeywordFallback(
+        item.studentAnswer,
+        item.question,
+        AI_FALLBACK_ERROR_NOTE,
+      );
+      results[item.questionId] = fallbackGrade;
+      scoreSummary.push(`${item.questionId}=${fallbackGrade.score}/${fallbackGrade.maxScore}(kw)`);
+    }
+  }
+
+  console.info(
+    `[grade-essay] subject=${subjectId} exam=${examId} DONE in ${Date.now() - startedAt}ms ai=${aiGradedCount}/${nonEmptyItems.length} provider="${providerLabel}" scores=[${scoreSummary.join(', ')}]`,
+  );
+
+  return results;
+}
+
 export async function GET() {
   const provider = activeProvider();
   return NextResponse.json({
@@ -173,16 +739,89 @@ export async function GET() {
   });
 }
 
+type PostBody = {
+  subjectId?: unknown;
+  examId?: unknown;
+  questionId?: unknown;
+  studentAnswer?: unknown;
+  items?: unknown;
+};
+
 export async function POST(request: NextRequest) {
-  let body: { subjectId?: string; examId?: string; questionId?: string; studentAnswer?: string };
+  let body: PostBody;
   try {
-    body = (await request.json()) as typeof body;
+    body = (await request.json()) as PostBody;
   } catch {
     return NextResponse.json({ error: 'Dữ liệu không hợp lệ.' }, { status: 400 });
   }
 
-  const { subjectId, examId, questionId, studentAnswer = '' } = body;
-  if (!subjectId || !examId || !questionId || typeof studentAnswer !== 'string') {
+  const subjectId = typeof body.subjectId === 'string' ? body.subjectId.trim() : '';
+  const examId = typeof body.examId === 'string' ? body.examId.trim() : '';
+
+  if (!subjectId || !examId) {
+    return NextResponse.json({ error: 'Thiếu thông tin môn học hoặc đề thi.' }, { status: 400 });
+  }
+
+  // Batched mode (primary): { subjectId, examId, items: [{ questionId, studentAnswer }] }
+  if (Array.isArray(body.items)) {
+    if (body.items.length === 0) {
+      return NextResponse.json({ results: {} });
+    }
+    if (body.items.length > MAX_BATCH_ITEMS) {
+      return NextResponse.json(
+        { error: `Số lượng câu tự luận vượt quá giới hạn (${MAX_BATCH_ITEMS} câu/lần).` },
+        { status: 400 },
+      );
+    }
+
+    const deduped = new Map<string, string>();
+    for (const rawItem of body.items) {
+      if (!rawItem || typeof rawItem !== 'object') {
+        return NextResponse.json({ error: 'Danh sách câu hỏi không hợp lệ.' }, { status: 400 });
+      }
+      const entry = rawItem as { questionId?: unknown; studentAnswer?: unknown };
+      const qid = typeof entry.questionId === 'string' ? entry.questionId.trim() : '';
+      const ans = entry.studentAnswer === undefined ? '' : entry.studentAnswer;
+      if (!qid || typeof ans !== 'string') {
+        return NextResponse.json({ error: 'Thiếu thông tin câu hỏi trong danh sách.' }, { status: 400 });
+      }
+      deduped.set(qid, ans);
+    }
+
+    const resolvedItems: ResolvedEssayItem[] = [];
+    let resolvedSubjectName = '';
+
+    for (const [qid, studentAnswer] of deduped.entries()) {
+      const found = findEssayQuestion(subjectId, examId, qid);
+      if (!found) {
+        return NextResponse.json(
+          { error: `Không tìm thấy câu hỏi tự luận (${qid}).` },
+          { status: 404 },
+        );
+      }
+      resolvedSubjectName = found.subjectName;
+      resolvedItems.push({
+        questionId: qid,
+        question: found.question,
+        studentAnswer,
+        criterionMaxPoints: computeCriterionMaxPoints(found.question),
+      });
+    }
+
+    const results = await gradeEssayBatch(
+      request,
+      subjectId,
+      examId,
+      resolvedSubjectName,
+      resolvedItems,
+    );
+    return NextResponse.json({ results });
+  }
+
+  // Single-question mode (backward-compatible): { subjectId, examId, questionId, studentAnswer }
+  const questionId = typeof body.questionId === 'string' ? body.questionId.trim() : '';
+  const studentAnswer = body.studentAnswer === undefined ? '' : body.studentAnswer;
+  if (!questionId || typeof studentAnswer !== 'string') {
     return NextResponse.json({ error: 'Thiếu thông tin câu hỏi.' }, { status: 400 });
   }
 
@@ -191,77 +830,14 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Không tìm thấy câu hỏi tự luận.' }, { status: 404 });
   }
 
-  const { subjectName, question } = found;
-  const keywordResult = gradeEssayByKeywords(studentAnswer, question);
+  const results = await gradeEssayBatch(request, subjectId, examId, found.subjectName, [
+    {
+      questionId,
+      question: found.question,
+      studentAnswer,
+      criterionMaxPoints: computeCriterionMaxPoints(found.question),
+    },
+  ]);
 
-  // Empty answer or no AI configured -> return instant keyword rubric grade
-  if (!studentAnswer.trim()) {
-    return NextResponse.json(keywordResult);
-  }
-
-  const provider = activeProvider();
-  if (!provider) {
-    return NextResponse.json(keywordResult);
-  }
-
-  const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local';
-  if (isRateLimited(ip)) {
-    return NextResponse.json({
-      ...keywordResult,
-      feedback: `${keywordResult.feedback} (AI đang tạm nghỉ do giới hạn lượt chấm, đã chấm bằng từ khóa.)`,
-    });
-  }
-
-  const prompt = buildGradingPrompt(subjectName, question, studentAnswer);
-  let aiResponse: { text: string; model: string } | null = null;
-
-  if (provider.id === 'gemini') {
-    aiResponse = await callGemini(prompt);
-  } else if (provider.id === 'groq') {
-    aiResponse = await callOpenAiCompatible(
-      'https://api.groq.com/openai/v1/chat/completions',
-      process.env.GROQ_API_KEY!.trim(),
-      process.env.GROQ_MODEL?.trim() || 'llama-3.3-70b-versatile',
-      prompt,
-    );
-  } else if (provider.id === 'openrouter') {
-    aiResponse = await callOpenAiCompatible(
-      'https://openrouter.ai/api/v1/chat/completions',
-      process.env.OPENROUTER_API_KEY!.trim(),
-      process.env.OPENROUTER_MODEL?.trim() || 'openrouter/free',
-      prompt,
-      { 'X-Title': 'On tap lop 6A01' },
-    );
-  }
-
-  if (!aiResponse) {
-    return NextResponse.json(keywordResult);
-  }
-
-  const parsed = extractJsonObject(aiResponse.text);
-  const numericScore = typeof parsed?.score === 'number' ? parsed.score : Number(parsed?.score);
-  if (!parsed || !Number.isFinite(numericScore)) {
-    return NextResponse.json(keywordResult);
-  }
-
-  const score = Math.max(0, Math.min(question.points, roundQuarter(numericScore)));
-  const strengths = toStringList(parsed.strengths);
-  const missingIdeas = toStringList(parsed.missingIdeas);
-  const feedback =
-    typeof parsed.feedback === 'string' && parsed.feedback.trim()
-      ? parsed.feedback.trim()
-      : keywordResult.feedback;
-
-  const result: EssayGradeResult = {
-    score,
-    maxScore: question.points,
-    method: 'ai',
-    provider: aiResponse.model ? `${provider.label} (${aiResponse.model})` : provider.label,
-    feedback,
-    strengths: strengths.length > 0 ? strengths : keywordResult.strengths,
-    missingIdeas,
-    matchedKeywords: keywordResult.matchedKeywords,
-  };
-
-  return NextResponse.json(result);
+  return NextResponse.json(results[questionId]);
 }

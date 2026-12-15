@@ -72,8 +72,28 @@ export function stripSpeechMarkers(raw: string): string {
 /* ==================== Singleton HTML5 Audio Manager ==================== */
 
 const MAX_AUDIO_CACHE = 140;
+const DEFAULT_TTS_SPEED = 1.3;
 const SILENT_WAV_DATA_URI =
   'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+type PitchPreservingAudioElement = HTMLAudioElement & {
+  preservesPitch?: boolean;
+  mozPreservesPitch?: boolean;
+  webkitPreservesPitch?: boolean;
+};
+
+function applyAudioPlaybackSpeed(audio: HTMLAudioElement, rate = DEFAULT_TTS_SPEED): void {
+  const pitchEl = audio as PitchPreservingAudioElement;
+  try {
+    pitchEl.preservesPitch = true;
+    pitchEl.mozPreservesPitch = true;
+    pitchEl.webkitPreservesPitch = true;
+  } catch {
+    // Ignore pitch-preservation errors on unsupported browsers
+  }
+  audio.defaultPlaybackRate = rate;
+  audio.playbackRate = rate;
+}
 const audioUrlCache = new Map<string, string>();
 const playbackListeners = new Set<() => void>();
 
@@ -111,6 +131,7 @@ export function stopAllSpeech(): void {
     activeAudio.onended = null;
     activeAudio.onerror = null;
     activeAudio.onpause = null;
+    activeAudio.onloadedmetadata = null;
     try {
       activeAudio.pause();
       activeAudio.currentTime = 0;
@@ -147,7 +168,7 @@ function speakWithBrowserFallback(clipId: string, cleanText: string, lang: Speec
     window.speechSynthesis.cancel();
     const utterance = new SpeechSynthesisUtterance(cleanText);
     utterance.lang = lang === 'en' ? 'en-US' : 'vi-VN';
-    utterance.rate = 0.96;
+    utterance.rate = DEFAULT_TTS_SPEED;
 
     const finish = () => {
       if (activeClipId === clipId) {
@@ -187,6 +208,7 @@ async function playSpeechClip(clipId: string, rawText: string, lang: SpeechLang)
   const cacheKey = `${lang}:${cleanText}`;
   const audio = new Audio();
   audio.preload = 'auto';
+  applyAudioPlaybackSpeed(audio);
 
   const attachAudioHandlers = (el: HTMLAudioElement) => {
     const clearIfCurrent = () => {
@@ -196,6 +218,9 @@ async function playSpeechClip(clipId: string, rawText: string, lang: SpeechLang)
         activePlayState = 'idle';
         notifyPlaybackListeners();
       }
+    };
+    el.onloadedmetadata = () => {
+      applyAudioPlaybackSpeed(el);
     };
     el.onended = clearIfCurrent;
     el.onerror = clearIfCurrent;
@@ -209,8 +234,10 @@ async function playSpeechClip(clipId: string, rawText: string, lang: SpeechLang)
     attachAudioHandlers(audio);
     notifyPlaybackListeners();
     audio.src = cachedUrl;
+    applyAudioPlaybackSpeed(audio);
     try {
       await audio.play();
+      applyAudioPlaybackSpeed(audio);
     } catch {
       if (activeClipId === clipId) {
         speakWithBrowserFallback(clipId, cleanText, lang);
@@ -273,7 +300,9 @@ async function playSpeechClip(clipId: string, rawText: string, lang: SpeechLang)
     notifyPlaybackListeners();
 
     audio.src = objectUrl;
+    applyAudioPlaybackSpeed(audio);
     await audio.play();
+    applyAudioPlaybackSpeed(audio);
   } catch (err) {
     if (err instanceof DOMException && err.name === 'AbortError') {
       return;

@@ -41,7 +41,7 @@ Includes 9 Grade 6 subjects extracted from `inputdata/`, optimized for mobile an
 
 By default, essay questions are graded immediately using Vietnamese keyword & rubric comparison (zero API key needed). To upgrade essay grading and enable cross-device server-side voice input, set **any one** of these environment variables locally (`.env.local`) or in Vercel Project Settings → Environment Variables:
 
-- `GEMINI_API_KEY` (Recommended for Vietnamese essay grading + Gemini audio STT — free at https://aistudio.google.com/apikey, no credit card needed)
+- `GEMINI_API_KEY` (Recommended for Vietnamese essay grading + Gemini audio STT — free at https://aistudio.google.com/apikey, no credit card needed. Essay grading batches all essay questions of an exam into **1 single AI request** and defaults to **Gemma 4 26B** with automatic fallback to Gemini Flash Lite/Flash to maximize free daily quota, while audio STT stays on audio-capable Gemini Flash models.)
 - `GROQ_API_KEY` (Fastest Whisper `whisper-large-v3-turbo` STT + Llama essay grading — free at https://console.groq.com/keys)
 - `OPENROUTER_API_KEY` (Essay grading only — free `:free` models at https://openrouter.ai/keys)
 

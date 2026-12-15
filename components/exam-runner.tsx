@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { RichText } from '@/components/rich-text';
 import { SpeakButton, VoiceInputButton, stopAllSpeech, stripSpeechMarkers } from '@/components/voice-controls';
 import { gradeEssayByKeywords, roundQuarter } from '@/lib/essay-grader';
+import { formatAttemptDateTime, type ExamAttemptRecord } from '@/lib/study-progress';
 import type {
   EssayGradeResult,
   EssayQuestion,
@@ -15,6 +16,24 @@ import type {
 } from '@/lib/study-types';
 
 const OPTION_LETTERS = ['A', 'B', 'C', 'D'] as const;
+
+export type ExamAttemptPayload = {
+  examId: string;
+  examTitle: string;
+  examSnapshot: StudyExam;
+  submittedAt: number;
+  score: number;
+  maxScore: number;
+  objectiveScore: number;
+  objectiveMax: number;
+  essayScore: number;
+  essayMax: number;
+  mcqAnswers: Record<string, number>;
+  tfAnswers: Record<string, boolean>;
+  essayAnswers: Record<string, string>;
+  essayGrades: Record<string, EssayGradeResult>;
+  imperfectIds: string[];
+};
 
 function formatScore(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/\.?0+$/, '').replace('.', ',');
@@ -31,36 +50,106 @@ function questionMaxPoints(q: ExamQuestion): number {
   return q.points;
 }
 
+function computeImperfectIds(
+  questions: ExamQuestion[],
+  mcqAnswers: Record<string, number>,
+  tfAnswers: Record<string, boolean>,
+  essayGrades: Record<string, EssayGradeResult>,
+): string[] {
+  const ids: string[] = [];
+  for (const q of questions) {
+    if (q.kind === 'mcq') {
+      if (mcqAnswers[q.id] !== q.answerIndex) {
+        ids.push(q.id);
+      }
+    } else if (q.kind === 'true-false') {
+      const hasWrong = q.statements.some((st) => tfAnswers[`${q.id}:${st.id}`] !== st.answer);
+      if (hasWrong) {
+        ids.push(q.id);
+      }
+    } else {
+      const score = essayGrades[q.id]?.score ?? 0;
+      if (score < q.points) {
+        ids.push(q.id);
+      }
+    }
+  }
+  return ids;
+}
+
 export function ExamRunner({
   subjectId,
   exam,
   aiStatus,
   onExamGraded,
+  onAttemptSaved,
   onGenerateNewExam,
+  initialAttempt,
+  onExitHistoryReview,
+  onStartNewExamFromHistory,
+  onRetryLockChange,
 }: {
   subjectId: SubjectId;
   exam: StudyExam;
   aiStatus: { aiEnabled: boolean; provider: string | null };
-  onExamGraded: (examId: string, score: number, maxScore: number) => void;
+  onExamGraded?: (examId: string, score: number, maxScore: number) => void;
+  onAttemptSaved?: (attempt: ExamAttemptPayload) => void;
   onGenerateNewExam?: () => void;
+  initialAttempt?: ExamAttemptRecord;
+  onExitHistoryReview?: () => void;
+  onStartNewExamFromHistory?: () => void;
+  onRetryLockChange?: (locked: boolean) => void;
 }) {
+  const isHistoryReview = Boolean(initialAttempt);
+  const activeExam = initialAttempt ? initialAttempt.examSnapshot : exam;
   const promptLang = subjectId === 'tieng-anh' ? 'en' : 'vi';
-  const [mcqAnswers, setMcqAnswers] = useState<Record<string, number>>({});
-  const [tfAnswers, setTfAnswers] = useState<Record<string, boolean>>({});
-  const [essayAnswers, setEssayAnswers] = useState<Record<string, string>>({});
+
+  const [mcqAnswers, setMcqAnswers] = useState<Record<string, number>>(() =>
+    initialAttempt ? { ...initialAttempt.mcqAnswers } : {},
+  );
+  const [tfAnswers, setTfAnswers] = useState<Record<string, boolean>>(() =>
+    initialAttempt ? { ...initialAttempt.tfAnswers } : {},
+  );
+  const [essayAnswers, setEssayAnswers] = useState<Record<string, string>>(() =>
+    initialAttempt ? { ...initialAttempt.essayAnswers } : {},
+  );
   const [openHints, setOpenHints] = useState<Record<string, boolean>>({});
-  const [submitted, setSubmitted] = useState(false);
+  const [submitted, setSubmitted] = useState<boolean>(() => Boolean(initialAttempt));
   const [grading, setGrading] = useState(false);
-  const [essayGrades, setEssayGrades] = useState<Record<string, EssayGradeResult>>({});
+  const [essayGrades, setEssayGrades] = useState<Record<string, EssayGradeResult>>(() =>
+    initialAttempt ? { ...initialAttempt.essayGrades } : {},
+  );
   const [retryIds, setRetryIds] = useState<Set<string> | null>(null);
+  const [reviewedImperfectIds, setReviewedImperfectIds] = useState<Set<string>>(() => new Set());
+  const [showOnlyImperfect, setShowOnlyImperfect] = useState(false);
   const [timerRunning, setTimerRunning] = useState(false);
-  const [secondsLeft, setSecondsLeft] = useState(exam.durationMinutes * 60);
+  const [secondsLeft, setSecondsLeft] = useState(activeExam.durationMinutes * 60);
   const [navOpen, setNavOpen] = useState(false);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const highlightTimerRef = useRef<number | null>(null);
+  const onRetryLockChangeRef = useRef(onRetryLockChange);
+  onRetryLockChangeRef.current = onRetryLockChange;
 
   useEffect(() => {
     stopAllSpeech();
+    if (initialAttempt) {
+      setMcqAnswers({ ...initialAttempt.mcqAnswers });
+      setTfAnswers({ ...initialAttempt.tfAnswers });
+      setEssayAnswers({ ...initialAttempt.essayAnswers });
+      setEssayGrades({ ...initialAttempt.essayGrades });
+      setOpenHints({});
+      setSubmitted(true);
+      setGrading(false);
+      setRetryIds(null);
+      setReviewedImperfectIds(new Set());
+      setShowOnlyImperfect(false);
+      setTimerRunning(false);
+      setSecondsLeft(initialAttempt.examSnapshot.durationMinutes * 60);
+      setNavOpen(false);
+      setHighlightedId(null);
+      return;
+    }
+
     setMcqAnswers({});
     setTfAnswers({});
     setEssayAnswers({});
@@ -69,11 +158,13 @@ export function ExamRunner({
     setGrading(false);
     setEssayGrades({});
     setRetryIds(null);
+    setReviewedImperfectIds(new Set());
+    setShowOnlyImperfect(false);
     setTimerRunning(false);
     setSecondsLeft(exam.durationMinutes * 60);
     setNavOpen(false);
     setHighlightedId(null);
-  }, [exam.id, exam.durationMinutes]);
+  }, [initialAttempt, exam.id, exam.durationMinutes]);
 
   useEffect(() => {
     return () => {
@@ -93,17 +184,17 @@ export function ExamRunner({
   }, [navOpen]);
 
   useEffect(() => {
-    if (!timerRunning || submitted) return;
+    if (!timerRunning || submitted || isHistoryReview) return;
     const id = window.setInterval(() => {
       setSecondsLeft((prev) => (prev > 0 ? prev - 1 : 0));
     }, 1000);
     return () => window.clearInterval(id);
-  }, [timerRunning, submitted]);
+  }, [timerRunning, submitted, isHistoryReview]);
 
   const visibleQuestions = useMemo(() => {
-    if (!retryIds) return exam.questions;
-    return exam.questions.filter((q) => retryIds.has(q.id));
-  }, [exam.questions, retryIds]);
+    if (!retryIds) return activeExam.questions;
+    return activeExam.questions.filter((q) => retryIds.has(q.id));
+  }, [activeExam.questions, retryIds]);
 
   const mcqQuestions = useMemo(
     () => visibleQuestions.filter((q): q is McqQuestion => q.kind === 'mcq'),
@@ -177,6 +268,40 @@ export function ExamRunner({
 
   const totalEarned = roundQuarter(objectiveBreakdown.earned + essayBreakdown.earned);
 
+  const imperfectIds = useMemo(() => {
+    if (!submitted) return [];
+    return computeImperfectIds(visibleQuestions, mcqAnswers, tfAnswers, essayGrades);
+  }, [submitted, visibleQuestions, mcqAnswers, tfAnswers, essayGrades]);
+
+  const imperfectSet = useMemo(() => new Set(imperfectIds), [imperfectIds]);
+
+  const reviewedImperfectCount = useMemo(
+    () => imperfectIds.filter((id) => reviewedImperfectIds.has(id)).length,
+    [imperfectIds, reviewedImperfectIds],
+  );
+
+  const isRetryLocked = submitted && !isHistoryReview && imperfectIds.length > 0 && reviewedImperfectCount < imperfectIds.length;
+  const allImperfectReviewed =
+    submitted && !isHistoryReview && imperfectIds.length > 0 && reviewedImperfectCount >= imperfectIds.length;
+
+  useEffect(() => {
+    onRetryLockChangeRef.current?.(isRetryLocked);
+  }, [isRetryLocked]);
+
+  useEffect(() => {
+    return () => {
+      onRetryLockChangeRef.current?.(false);
+    };
+  }, []);
+
+  const displayedQuestionEntries = useMemo(() => {
+    const entries = visibleQuestions.map((question, idx) => ({ question, number: idx + 1 }));
+    if (submitted && showOnlyImperfect && imperfectIds.length > 0) {
+      return entries.filter(({ question }) => imperfectSet.has(question.id));
+    }
+    return entries;
+  }, [visibleQuestions, submitted, showOnlyImperfect, imperfectIds.length, imperfectSet]);
+
   const answeredCount = useMemo(() => {
     let count = 0;
     for (const q of mcqQuestions) {
@@ -219,8 +344,8 @@ export function ExamRunner({
         } else {
           const grade = essayGrades[question.id];
           const score = grade?.score ?? 0;
-          const max = grade?.maxScore ?? question.points;
-          if (max > 0 && score >= max * 0.8) status = 'correct';
+          const max = question.points;
+          if (max > 0 && score >= max) status = 'correct';
           else if (score > 0) status = 'partial';
           else status = 'wrong';
         }
@@ -232,11 +357,11 @@ export function ExamRunner({
           : status === 'answered'
             ? 'Đã làm'
             : status === 'correct'
-              ? 'Đúng'
+              ? 'Trọn điểm'
               : status === 'wrong'
                 ? 'Chưa đúng'
                 : submitted
-                  ? 'Đúng một phần'
+                  ? 'Chưa trọn điểm'
                   : 'Đang làm dở';
 
       return { question, number, status, statusLabel };
@@ -248,7 +373,7 @@ export function ExamRunner({
     [questionStatuses],
   );
 
-  function jumpToQuestion(questionId: string) {
+  function scrollAndHighlight(questionId: string) {
     const el = document.getElementById(`q-${questionId}`);
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -261,7 +386,53 @@ export function ExamRunner({
       setHighlightedId((prev) => (prev === questionId ? null : prev));
       highlightTimerRef.current = null;
     }, 1500);
+  }
+
+  function jumpToQuestion(questionId: string) {
     setNavOpen(false);
+    if (submitted && showOnlyImperfect && !imperfectSet.has(questionId)) {
+      setShowOnlyImperfect(false);
+      window.requestAnimationFrame(() => {
+        window.requestAnimationFrame(() => {
+          scrollAndHighlight(questionId);
+        });
+      });
+      return;
+    }
+    scrollAndHighlight(questionId);
+  }
+
+  function handleStartReviewImperfect() {
+    if (imperfectIds.length === 0) return;
+    const targetId = imperfectIds.find((id) => !reviewedImperfectIds.has(id)) ?? imperfectIds[0];
+    setShowOnlyImperfect(true);
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => {
+        scrollAndHighlight(targetId);
+      });
+    });
+  }
+
+  function markImperfectReviewed(questionId: string) {
+    setReviewedImperfectIds((prev) => {
+      if (prev.has(questionId)) return prev;
+      const next = new Set(prev);
+      next.add(questionId);
+      return next;
+    });
+  }
+
+  function getNextUnreviewedId(currentId: string): string | null {
+    if (imperfectIds.length === 0) return null;
+    const currentIdx = imperfectIds.indexOf(currentId);
+    const start = currentIdx >= 0 ? currentIdx + 1 : 0;
+    for (let offset = 0; offset < imperfectIds.length; offset += 1) {
+      const candidate = imperfectIds[(start + offset) % imperfectIds.length];
+      if (candidate !== currentId && !reviewedImperfectIds.has(candidate)) {
+        return candidate;
+      }
+    }
+    return null;
   }
 
   function scrollToTop() {
@@ -280,70 +451,109 @@ export function ExamRunner({
   }
 
   async function handleSubmit() {
+    if (isHistoryReview) return;
     setNavOpen(false);
     setGrading(true);
     setTimerRunning(false);
 
     const nextGrades: Record<string, EssayGradeResult> = {};
-    await Promise.all(
-      essayQuestions.map(async (q) => {
-        const studentAnswer = essayAnswers[q.id] ?? '';
-        if (!studentAnswer.trim()) {
-          nextGrades[q.id] = gradeEssayByKeywords('', q);
-          return;
-        }
+    const hasNonEmptyEssay = essayQuestions.some((q) => (essayAnswers[q.id] ?? '').trim().length > 0);
+
+    if (essayQuestions.length > 0) {
+      let batchResults: Record<string, EssayGradeResult> | null = null;
+
+      if (hasNonEmptyEssay) {
         try {
           const res = await fetch('/api/grade-essay', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               subjectId,
-              examId: exam.id,
-              questionId: q.id,
-              studentAnswer,
+              examId: activeExam.id,
+              items: essayQuestions.map((q) => ({
+                questionId: q.id,
+                studentAnswer: essayAnswers[q.id] ?? '',
+              })),
             }),
           });
           if (res.ok) {
-            nextGrades[q.id] = (await res.json()) as EssayGradeResult;
-            return;
+            const data = (await res.json()) as { results?: Record<string, EssayGradeResult> };
+            if (data && data.results && typeof data.results === 'object') {
+              batchResults = data.results;
+            }
           }
         } catch {
-          // Fallback cleanly to local keyword grader
+          // Fallback cleanly to local keyword grader per question
         }
-        nextGrades[q.id] = gradeEssayByKeywords(studentAnswer, q);
-      }),
-    );
+      }
+
+      for (const q of essayQuestions) {
+        const studentAnswer = essayAnswers[q.id] ?? '';
+        const graded = batchResults?.[q.id];
+        nextGrades[q.id] = graded ?? gradeEssayByKeywords(studentAnswer, q);
+      }
+    }
+
+    const nextImperfectIds = computeImperfectIds(visibleQuestions, mcqAnswers, tfAnswers, nextGrades);
 
     setEssayGrades(nextGrades);
+    setReviewedImperfectIds(new Set());
+    setShowOnlyImperfect(false);
     setSubmitted(true);
     setGrading(false);
 
     if (!retryIds) {
-      const essaySum = essayQuestions.reduce((s, q) => s + (nextGrades[q.id]?.score ?? 0), 0);
+      const essaySum = roundQuarter(essayQuestions.reduce((s, q) => s + (nextGrades[q.id]?.score ?? 0), 0));
       const finalScore = roundQuarter(objectiveBreakdown.earned + essaySum);
-      onExamGraded(exam.id, finalScore, maxScore);
+      const submittedAt = Date.now();
+      onExamGraded?.(activeExam.id, finalScore, maxScore);
+      onAttemptSaved?.({
+        examId: activeExam.id,
+        examTitle: activeExam.title,
+        examSnapshot: activeExam,
+        submittedAt,
+        score: finalScore,
+        maxScore,
+        objectiveScore: objectiveBreakdown.earned,
+        objectiveMax: objectiveBreakdown.total,
+        essayScore: essaySum,
+        essayMax: essayBreakdown.total,
+        mcqAnswers: { ...mcqAnswers },
+        tfAnswers: { ...tfAnswers },
+        essayAnswers: { ...essayAnswers },
+        essayGrades: nextGrades,
+        imperfectIds: nextImperfectIds,
+      });
     }
+
+    window.requestAnimationFrame(() => {
+      jumpToResult();
+    });
   }
 
   function resetAll() {
+    if (isHistoryReview || isRetryLocked) return;
+    stopAllSpeech();
     setMcqAnswers({});
     setTfAnswers({});
     setEssayAnswers({});
     setEssayGrades({});
     setSubmitted(false);
     setRetryIds(null);
+    setReviewedImperfectIds(new Set());
+    setShowOnlyImperfect(false);
     setTimerRunning(false);
-    setSecondsLeft(exam.durationMinutes * 60);
+    setSecondsLeft(activeExam.durationMinutes * 60);
     setNavOpen(false);
     setHighlightedId(null);
   }
 
-  function retryWrongQuestions() {
-    const wrongEssayIds = essayQuestions
-      .filter((q) => (essayGrades[q.id]?.score ?? 0) < q.points * 0.8)
-      .map((q) => q.id);
-    const ids = new Set([...objectiveBreakdown.wrongQuestionIds, ...wrongEssayIds]);
-    if (ids.size === 0) return;
+  function retryImperfectQuestions() {
+    if (isHistoryReview || isRetryLocked) return;
+    if (imperfectIds.length === 0) return;
+
+    stopAllSpeech();
+    const ids = new Set(imperfectIds);
 
     setMcqAnswers((prev) => {
       const next = { ...prev };
@@ -361,65 +571,129 @@ export function ExamRunner({
     setEssayGrades({});
     setSubmitted(false);
     setRetryIds(ids);
+    setReviewedImperfectIds(new Set());
+    setShowOnlyImperfect(false);
     setNavOpen(false);
     setHighlightedId(null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  function renderReviewAckBar(questionId: string) {
+    if (!submitted || isHistoryReview || !imperfectSet.has(questionId)) return null;
+    const isReviewed = reviewedImperfectIds.has(questionId);
+    const nextUnreviewedId = getNextUnreviewedId(questionId);
+
+    return (
+      <div className={`review-ack-bar ${isReviewed ? 'is-reviewed' : ''}`}>
+        {!isReviewed ? (
+          <button
+            type="button"
+            className="btn review-ack-btn"
+            onClick={() => markImperfectReviewed(questionId)}
+          >
+            ✓ Đã xem giải thích
+          </button>
+        ) : (
+          <span className="review-ack-badge" role="status">
+            ✓ Đã hiểu giải thích
+          </span>
+        )}
+
+        {nextUnreviewedId ? (
+          <button
+            type="button"
+            className="btn btn-quiet review-next-btn"
+            onClick={() => scrollAndHighlight(nextUnreviewedId)}
+          >
+            → Câu chưa trọn điểm tiếp theo
+          </button>
+        ) : isReviewed ? (
+          <button
+            type="button"
+            className="btn btn-primary review-back-result-btn"
+            onClick={jumpToResult}
+          >
+            ↑ Về bảng kết quả (Đã mở khóa làm lại)
+          </button>
+        ) : null}
+      </div>
+    );
   }
 
   const scorePct = maxScore > 0 ? Math.round((totalEarned / maxScore) * 100) : 0;
 
   return (
     <div className="exam-runner">
+      {isHistoryReview && initialAttempt ? (
+        <div className="history-review-banner" role="region" aria-label="Đang xem lại bài đã lưu">
+          <div className="history-review-banner-text">
+            <span className="study-pill">
+              {initialAttempt.mode === 'sample' ? 'Đề minh họa' : 'Đề ngẫu nhiên'}
+            </span>
+            <strong>Đang xem lại bài làm lúc {formatAttemptDateTime(initialAttempt.submittedAt)}</strong>
+          </div>
+          {onExitHistoryReview ? (
+            <button type="button" className="btn history-review-back-btn" onClick={onExitHistoryReview}>
+              ← Quay lại
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
       <header className="exam-header-card">
         <div className="exam-header-meta">
-          <span className="study-pill">{exam.sourceLabel}</span>
+          <span className="study-pill">{activeExam.sourceLabel}</span>
           <span className="study-pill study-pill-soft">
-            {exam.durationMinutes} phút • Thang {formatScore(maxScore)} điểm
+            {activeExam.durationMinutes} phút • Thang {formatScore(maxScore)} điểm
           </span>
           {essayQuestions.length > 0 ? (
             <span className={aiStatus.aiEnabled ? 'study-pill study-pill-ai' : 'study-pill study-pill-soft'}>
               {aiStatus.aiEnabled
-                ? `Tự luận: AI miễn phí (${aiStatus.provider}) + Từ khóa`
+                ? `Tự luận: AI chấm (${aiStatus.provider})`
                 : 'Tự luận: Chấm so sánh từ khóa'}
             </span>
           ) : null}
         </div>
-        <h2>{exam.title}</h2>
-        <p className="exam-subtitle">{exam.subtitle}</p>
+        <h2>{activeExam.title}</h2>
+        <p className="exam-subtitle">{activeExam.subtitle}</p>
 
-        <div className="exam-timer-row">
-          <div className="exam-timer">
-            <span className="exam-timer-clock">{formatTimer(secondsLeft)}</span>
-            <button
-              type="button"
-              className="btn"
-              disabled={submitted}
-              onClick={() => setTimerRunning((prev) => !prev)}
-            >
-              {timerRunning ? 'Tạm dừng' : 'Bấm giờ'}
-            </button>
-            {secondsLeft !== exam.durationMinutes * 60 ? (
+        {!isHistoryReview ? (
+          <div className="exam-timer-row">
+            <div className="exam-timer">
+              <span className="exam-timer-clock">{formatTimer(secondsLeft)}</span>
               <button
                 type="button"
-                className="btn btn-quiet"
-                onClick={() => {
-                  setTimerRunning(false);
-                  setSecondsLeft(exam.durationMinutes * 60);
-                }}
+                className="btn"
+                disabled={submitted}
+                onClick={() => setTimerRunning((prev) => !prev)}
               >
-                Đặt lại giờ
+                {timerRunning ? 'Tạm dừng' : 'Bấm giờ'}
               </button>
-            ) : null}
-          </div>
+              {secondsLeft !== activeExam.durationMinutes * 60 ? (
+                <button
+                  type="button"
+                  className="btn btn-quiet"
+                  disabled={submitted}
+                  onClick={() => {
+                    setTimerRunning(false);
+                    setSecondsLeft(activeExam.durationMinutes * 60);
+                  }}
+                >
+                  Đặt lại giờ
+                </button>
+              ) : null}
+            </div>
 
-          <div className="exam-count-status">
-            Đã làm <strong>{answeredCount}/{visibleQuestions.length}</strong> câu
-            {retryIds ? (
-              <button type="button" className="btn btn-quiet" onClick={resetAll}>
-                Xem lại cả đề
-              </button>
-            ) : null}
+            <div className="exam-count-status">
+              Đã làm <strong>{answeredCount}/{visibleQuestions.length}</strong> câu
+              {retryIds ? (
+                <button type="button" className="btn btn-quiet" disabled={isRetryLocked} onClick={resetAll}>
+                  Xem lại cả đề
+                </button>
+              ) : null}
+            </div>
           </div>
-        </div>
+        ) : null}
       </header>
 
       {submitted ? (
@@ -430,47 +704,142 @@ export function ExamRunner({
           </div>
           <div className="exam-result-info">
             <h3>
-              {scorePct >= 85
-                ? 'Tuyệt vời! Em đã làm bài rất vững!'
-                : scorePct >= 65
-                  ? 'Khá tốt! Xem giải thích các câu sai để đạt điểm tối đa nhé.'
-                  : 'Cố gắng lên! Hãy đọc kỹ giải thích và đáp án mẫu bên dưới rồi làm lại.'}
+              {imperfectIds.length === 0
+                ? 'Xuất sắc! Em đã đạt trọn điểm toàn bộ bài làm!'
+                : scorePct >= 85
+                  ? 'Tuyệt vời! Em đã làm bài rất vững!'
+                  : scorePct >= 65
+                    ? 'Khá tốt! Xem giải thích các câu chưa trọn điểm để đạt điểm tối đa nhé.'
+                    : 'Cố gắng lên! Hãy đọc kỹ giải thích và đáp án mẫu bên dưới rồi làm lại.'}
             </h3>
             <p className="exam-result-breakdown">
               {objectiveBreakdown.total > 0 ? (
                 <span>
-                  Trắc nghiệm: <strong>{formatScore(objectiveBreakdown.earned)}/{formatScore(objectiveBreakdown.total)} đ</strong>
+                  Trắc nghiệm:{' '}
+                  <strong>
+                    {formatScore(objectiveBreakdown.earned)}/{formatScore(objectiveBreakdown.total)} đ
+                  </strong>
                 </span>
               ) : null}
               {essayBreakdown.total > 0 ? (
                 <span>
-                  Tự luận: <strong>{formatScore(essayBreakdown.earned)}/{formatScore(essayBreakdown.total)} đ</strong>
+                  Tự luận:{' '}
+                  <strong>
+                    {formatScore(essayBreakdown.earned)}/{formatScore(essayBreakdown.total)} đ
+                  </strong>
                 </span>
               ) : null}
+              <span>
+                Chưa trọn điểm: <strong>{imperfectIds.length} câu</strong>
+              </span>
             </p>
-            <div className="exam-result-actions">
-              {onGenerateNewExam ? (
-                <button type="button" className="btn btn-primary" onClick={onGenerateNewExam}>
-                  🎲 Tạo đề ngẫu nhiên mới
+
+            {imperfectIds.length > 0 ? (
+              <div className="exam-filter-row" role="group" aria-label="Lọc câu hỏi sau khi chấm">
+                <button
+                  type="button"
+                  className={`exam-filter-pill ${!showOnlyImperfect ? 'active' : ''}`}
+                  aria-pressed={!showOnlyImperfect}
+                  onClick={() => setShowOnlyImperfect(false)}
+                >
+                  Tất cả câu ({visibleQuestions.length})
                 </button>
-              ) : null}
-              <button type="button" className={onGenerateNewExam ? 'btn' : 'btn btn-primary'} onClick={resetAll}>
-                Làm lại từ đầu
-              </button>
-              {objectiveBreakdown.wrongQuestionIds.length > 0 ||
-              essayQuestions.some((q) => (essayGrades[q.id]?.score ?? 0) < q.points * 0.8) ? (
-                <button type="button" className="btn" onClick={retryWrongQuestions}>
-                  Làm lại các câu chưa đúng
+                <button
+                  type="button"
+                  className={`exam-filter-pill ${showOnlyImperfect ? 'active' : ''}`}
+                  aria-pressed={showOnlyImperfect}
+                  onClick={() => setShowOnlyImperfect(true)}
+                >
+                  {isHistoryReview
+                    ? `Chỉ xem ${imperfectIds.length} câu chưa trọn điểm`
+                    : `Chưa trọn điểm (${imperfectIds.length})`}
                 </button>
-              ) : null}
-            </div>
+              </div>
+            ) : null}
+
+            {!isHistoryReview ? (
+              <>
+                <div className="exam-result-actions">
+                  {imperfectIds.length > 0 && isRetryLocked ? (
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      onClick={handleStartReviewImperfect}
+                    >
+                      Xem {imperfectIds.length} câu chưa trọn điểm ({reviewedImperfectCount}/{imperfectIds.length} đã xem)
+                    </button>
+                  ) : null}
+
+                  {onGenerateNewExam ? (
+                    <button
+                      type="button"
+                      className={isRetryLocked ? 'btn' : 'btn btn-primary'}
+                      disabled={isRetryLocked}
+                      onClick={onGenerateNewExam}
+                    >
+                      🎲 Tạo đề ngẫu nhiên mới
+                    </button>
+                  ) : null}
+
+                  <button
+                    type="button"
+                    className={isRetryLocked || onGenerateNewExam ? 'btn' : 'btn btn-primary'}
+                    disabled={isRetryLocked}
+                    onClick={resetAll}
+                  >
+                    Làm lại từ đầu
+                  </button>
+
+                  {imperfectIds.length > 0 ? (
+                    <button
+                      type="button"
+                      className="btn"
+                      disabled={isRetryLocked}
+                      onClick={retryImperfectQuestions}
+                    >
+                      Làm lại các câu chưa trọn điểm
+                    </button>
+                  ) : null}
+                </div>
+
+                {isRetryLocked ? (
+                  <p className="review-gate-note is-locked">
+                    Xem giải thích và bấm &ldquo;Đã xem giải thích&rdquo; ở cả {imperfectIds.length} câu chưa trọn điểm để
+                    mở khóa làm lại ({reviewedImperfectCount}/{imperfectIds.length}).
+                  </p>
+                ) : allImperfectReviewed ? (
+                  <p className="review-gate-note is-unlocked">
+                    ✓ Đã xem đủ giải thích! Em có thể làm lại để đạt điểm tối đa.
+                  </p>
+                ) : null}
+              </>
+            ) : (
+              <div className="exam-result-actions">
+                {onStartNewExamFromHistory ? (
+                  <button type="button" className="btn btn-primary" onClick={onStartNewExamFromHistory}>
+                    Quay lại làm đề mới
+                  </button>
+                ) : null}
+                {onExitHistoryReview ? (
+                  <button
+                    type="button"
+                    className={onStartNewExamFromHistory ? 'btn' : 'btn btn-primary'}
+                    onClick={onExitHistoryReview}
+                  >
+                    ← Quay lại lịch sử
+                  </button>
+                ) : null}
+              </div>
+            )}
           </div>
         </section>
       ) : null}
 
       <div className="exam-question-list">
-        {visibleQuestions.map((question, idx) => {
-          const number = idx + 1;
+        {displayedQuestionEntries.map(({ question, number }) => {
+          const isImperfect = submitted && imperfectSet.has(question.id);
+          const isReviewed = reviewedImperfectIds.has(question.id);
+
           if (question.kind === 'mcq') {
             const chosen = mcqAnswers[question.id];
             const isCorrect = submitted && chosen === question.answerIndex;
@@ -481,8 +850,8 @@ export function ExamRunner({
                 key={question.id}
                 id={`q-${question.id}`}
                 className={`question-card ${isCorrect ? 'is-correct' : ''} ${isWrong ? 'is-wrong' : ''} ${
-                  highlightedId === question.id ? 'is-jump-highlight' : ''
-                }`}
+                  isImperfect && isReviewed ? 'is-reviewed' : ''
+                } ${highlightedId === question.id ? 'is-jump-highlight' : ''}`}
               >
                 <div className="question-head">
                   <span className="question-badge">Câu {number}</span>
@@ -556,22 +925,25 @@ export function ExamRunner({
 
                 {submitted ? (
                   <div className={isWrong ? 'question-feedback wrong' : 'question-feedback correct'}>
-                    <div className="question-feedback-body">
-                      <strong>
-                        {isWrong
-                          ? chosen === undefined
-                            ? `Chưa chọn — Đáp án đúng: ${OPTION_LETTERS[question.answerIndex]}.`
-                            : `Chưa đúng — Đáp án đúng là ${OPTION_LETTERS[question.answerIndex]}.`
-                          : 'Chính xác!'}
-                      </strong>{' '}
-                      <span>{question.explanation}</span>
+                    <div className="question-feedback-main">
+                      <div className="question-feedback-body">
+                        <strong>
+                          {isWrong
+                            ? chosen === undefined
+                              ? `Chưa chọn — Đáp án đúng: ${OPTION_LETTERS[question.answerIndex]}.`
+                              : `Chưa đúng — Đáp án đúng là ${OPTION_LETTERS[question.answerIndex]}.`
+                            : 'Chính xác!'}
+                        </strong>{' '}
+                        <span>{question.explanation}</span>
+                      </div>
+                      <SpeakButton
+                        compact
+                        text={stripSpeechMarkers(question.explanation)}
+                        lang="vi"
+                        ariaLabel={`Nghe giải thích câu ${number}`}
+                      />
                     </div>
-                    <SpeakButton
-                      compact
-                      text={stripSpeechMarkers(question.explanation)}
-                      lang="vi"
-                      ariaLabel={`Nghe giải thích câu ${number}`}
-                    />
+                    {renderReviewAckBar(question.id)}
                   </div>
                 ) : null}
               </article>
@@ -590,7 +962,9 @@ export function ExamRunner({
               <article
                 key={question.id}
                 id={`q-${question.id}`}
-                className={`question-card ${highlightedId === question.id ? 'is-jump-highlight' : ''}`}
+                className={`question-card ${submitted ? (isImperfect ? 'is-wrong' : 'is-correct') : ''} ${
+                  isImperfect && isReviewed ? 'is-reviewed' : ''
+                } ${highlightedId === question.id ? 'is-jump-highlight' : ''}`}
               >
                 <div className="question-head">
                   <span className="question-badge">Câu {number} • Đúng / Sai</span>
@@ -683,6 +1057,8 @@ export function ExamRunner({
                     );
                   })}
                 </div>
+
+                {renderReviewAckBar(question.id)}
               </article>
             );
           }
@@ -696,7 +1072,9 @@ export function ExamRunner({
             <article
               key={question.id}
               id={`q-${question.id}`}
-              className={`question-card essay-card ${highlightedId === question.id ? 'is-jump-highlight' : ''}`}
+              className={`question-card essay-card ${submitted ? (isImperfect ? 'is-wrong' : 'is-correct') : ''} ${
+                isImperfect && isReviewed ? 'is-reviewed' : ''
+              } ${highlightedId === question.id ? 'is-jump-highlight' : ''}`}
             >
               <div className="question-head">
                 <span className="question-badge essay-badge">Câu {number} • Tự luận</span>
@@ -823,7 +1201,7 @@ export function ExamRunner({
                     </div>
                   ) : null}
 
-                  {grade.matchedKeywords.length > 0 ? (
+                  {grade.method === 'keyword' && grade.matchedKeywords.length > 0 ? (
                     <p className="essay-matched-kw">
                       Từ khóa khớp đáp án: <strong>{grade.matchedKeywords.join(', ')}</strong>
                     </p>
@@ -868,6 +1246,8 @@ export function ExamRunner({
                       ) : null}
                     </div>
                   </details>
+
+                  {renderReviewAckBar(question.id)}
                 </div>
               ) : null}
             </article>
@@ -888,7 +1268,7 @@ export function ExamRunner({
                   <strong>
                     Danh sách câu (
                     {submitted
-                      ? `${correctQuestionCount}/${visibleQuestions.length} đúng`
+                      ? `${correctQuestionCount}/${visibleQuestions.length} trọn điểm`
                       : `${answeredCount}/${visibleQuestions.length}`}
                     )
                   </strong>
@@ -910,7 +1290,7 @@ export function ExamRunner({
                     ) : (
                       <>
                         <span className="exam-qnav-legend-item">
-                          <i className="exam-qnav-dot status-correct" aria-hidden="true" /> Đúng
+                          <i className="exam-qnav-dot status-correct" aria-hidden="true" /> Trọn điểm
                         </span>
                         <span className="exam-qnav-legend-item">
                           <i className="exam-qnav-dot status-partial" aria-hidden="true" /> Một phần
@@ -943,12 +1323,18 @@ export function ExamRunner({
               <div className="exam-qnav-grid">
                 {questionStatuses.map(({ question, number, status, statusLabel }) => {
                   const isEssay = question.kind === 'essay';
-                  const label = `Câu ${number}${isEssay ? ' (Tự luận)' : ''} — ${statusLabel}`;
+                  const isHiddenByFilter = submitted && showOnlyImperfect && !imperfectSet.has(question.id);
+                  const isReviewedItem = submitted && !isHistoryReview && reviewedImperfectIds.has(question.id);
+                  const label = `Câu ${number}${isEssay ? ' (Tự luận)' : ''} — ${statusLabel}${
+                    isReviewedItem ? ' (Đã xem giải thích)' : ''
+                  }`;
                   return (
                     <button
                       key={question.id}
                       type="button"
-                      className={`exam-qnav-item status-${status} ${isEssay ? 'is-essay' : ''}`}
+                      className={`exam-qnav-item status-${status} ${isEssay ? 'is-essay' : ''} ${
+                        isHiddenByFilter ? 'is-filtered-out' : ''
+                      } ${isReviewedItem ? 'is-reviewed-item' : ''}`}
                       aria-label={label}
                       title={label}
                       onClick={() => jumpToQuestion(question.id)}
@@ -957,6 +1343,11 @@ export function ExamRunner({
                       {isEssay ? (
                         <span className="exam-qnav-essay-badge" aria-hidden="true">
                           TL
+                        </span>
+                      ) : null}
+                      {isReviewedItem ? (
+                        <span className="exam-qnav-reviewed-mark" aria-hidden="true">
+                          ✓
                         </span>
                       ) : null}
                     </button>
@@ -974,7 +1365,7 @@ export function ExamRunner({
               aria-controls="exam-qnav-panel"
               aria-label={
                 submitted
-                  ? `Danh sách câu hỏi, ${correctQuestionCount} trên ${visibleQuestions.length} câu đúng`
+                  ? `Danh sách câu hỏi, ${correctQuestionCount} trên ${visibleQuestions.length} câu trọn điểm`
                   : `Danh sách câu hỏi, đã làm ${answeredCount} trên ${visibleQuestions.length} câu`
               }
               onClick={() => setNavOpen((prev) => !prev)}
