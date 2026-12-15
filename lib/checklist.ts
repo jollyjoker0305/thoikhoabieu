@@ -4,13 +4,13 @@ export type ChecklistItem = {
 };
 
 export const starterChecklist: ChecklistItem[] = [
+  { id: 'breakfast', text: 'Ăn sáng tự túc: Ưu tiên đồ đóng gói gọn nhẹ mang lên xe ăn' },
   { id: 'socks', text: 'Tất chống trượt (loại có chấm cao su để chơi trò chơi)' },
   { id: 'bottle', text: 'Bình nước cá nhân (để lấy nước từ bình lớn ở lán)' },
   { id: 'fan', text: 'Quạt cầm tay / quạt pin (nhà hàng không có điều hòa)' },
   { id: 'hat', text: 'Mũ nón, ô che nắng mưa' },
   { id: 'clothes', text: '1 bộ quần áo dự phòng để thay khi ra mồ hôi' },
   { id: 'shoes', text: 'Đi giày thể thao thoải mái' },
-  { id: 'breakfast', text: 'Ăn sáng tự túc: Ưu tiên đồ đóng gói gọn nhẹ mang lên xe ăn' },
   { id: 'cash', text: 'Khoảng 50k - 100k nếu muốn chơi Trượt phao (50k/lượt) hoặc mua nước mát' },
 ];
 

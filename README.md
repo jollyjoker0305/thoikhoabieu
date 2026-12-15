@@ -25,6 +25,26 @@ While developing, **Lưu** writes `data/schedule.json` (gitignored). Without tha
 
 **In A4 ngang** or **In A5 ngang**. In the print dialog, turn off headers and footers so the sheet fits on one page. Colors are part of the timetable, so leave background graphics enabled.
 
+## Ôn tập cuối học kì I (`/on-tap`)
+
+Includes 9 Grade 6 subjects extracted from `inputdata/`, optimized for mobile and desktop:
+1. **Kiến thức trọng tâm**: short sentences with highlighted keywords, an active-recall **Che từ khóa** toggle, and one-tap **🔊 Nghe** audio playback.
+2. **Đề minh họa**: exact sample exams from the review outline with essay grading and voice playback/dictation.
+3. **Luyện đề mới**: randomized exam generator (`lib/exam-generator.ts`) matching the exact format and 10-point structure of each subject's sample exam, drawn from a ≥ 2× question pool with shuffled MCQ options and concise explanations.
+
+### Device-Independent Voice Output (TTS) & Voice Input (STT)
+
+- **Text-to-Speech (`/api/tts`)** works on every mobile & desktop browser (iOS Safari, Android Chrome, Zalo/Messenger WebView) with **zero API key required**. It synthesizes real `audio/mpeg` audio using Microsoft Edge Neural TTS (`vi-VN-HoaiMyNeural` / `en-US-JennyNeural`) with automatic fallback to chunked Google Translate TTS.
+- **Speech-to-Text (`/api/stt`)** allows students on any mobile device to dictate essay answers via `MediaRecorder`. Configure either `GROQ_API_KEY` (Priority 1: Whisper `whisper-large-v3-turbo`) or `GEMINI_API_KEY` (Priority 2: Gemini multimodal audio transcription). If unset, the UI automatically falls back to browser Web Speech API when available.
+
+### Optional Free AI Essay Grading & Voice STT
+
+By default, essay questions are graded immediately using Vietnamese keyword & rubric comparison (zero API key needed). To upgrade essay grading and enable cross-device server-side voice input, set **any one** of these environment variables locally (`.env.local`) or in Vercel Project Settings → Environment Variables:
+
+- `GEMINI_API_KEY` (Recommended for Vietnamese essay grading + Gemini audio STT — free at https://aistudio.google.com/apikey, no credit card needed)
+- `GROQ_API_KEY` (Fastest Whisper `whisper-large-v3-turbo` STT + Llama essay grading — free at https://console.groq.com/keys)
+- `OPENROUTER_API_KEY` (Essay grading only — free `:free` models at https://openrouter.ai/keys)
+
 ## Deploy on Vercel (Hobby)
 
 1. Push this project to GitHub and import it in Vercel.

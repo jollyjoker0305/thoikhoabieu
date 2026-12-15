@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Poster } from '@/components/poster';
 import { SiteNav } from '@/components/site-nav';
 import { loadChecklistMemory, starterChecklist, visibleChecklist } from '@/lib/checklist';
+import { studySubjects } from '@/lib/study-data';
 import type { ScheduleDoc } from '@/lib/types';
 
 export function HomeScene({ schedule }: { schedule: ScheduleDoc }) {
@@ -18,6 +19,31 @@ export function HomeScene({ schedule }: { schedule: ScheduleDoc }) {
       <main className="scene">
         <h1>Lớp 6A01</h1>
         <div className="scene-grid">
+          <section className="scene-card scene-card-wide scene-study-hero" aria-label="Ôn tập cuối học kì I">
+            <Link href="/on-tap" className="scene-card-foot scene-study-head scene-study-hero-link">
+              <h2>Ôn tập cuối học kì I</h2>
+              <span className="scene-study-cta">Học ngay →</span>
+            </Link>
+            <div className="scene-study-preview">
+              <p>9 môn khối 6: Kiến thức từ khóa, đề minh họa và luyện đề mới có giải thích chi tiết.</p>
+              <div className="scene-study-chips">
+                {studySubjects.map((sub) => (
+                  <Link
+                    key={sub.id}
+                    href={`/on-tap/${sub.id}`}
+                    className="scene-study-chip"
+                    style={{
+                      ['--chip-accent' as string]: sub.accent,
+                      ['--chip-soft' as string]: sub.accentSoft,
+                    }}
+                  >
+                    <span aria-hidden="true">{sub.icon}</span>
+                    <span>{sub.shortName}</span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </section>
           <Link href="/thoi-khoa-bieu" className="scene-card">
             <div className="scene-card-foot">
               <h2>Thời khóa biểu</h2>
