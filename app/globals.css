@@ -2176,6 +2176,274 @@ a.btn {
   margin: 0;
 }
 
+/* Math Handwritten Photo Input & AI Recognized Text */
+
+.math-photo-box {
+  margin: 10px 0 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: #f5faff;
+  border: 1.5px dashed #b5d6f3;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.math-photo-box.has-photo {
+  border-style: solid;
+  border-color: #9ecbf2;
+  background: #f8fcff;
+}
+
+.math-photo-hidden-input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.math-photo-empty {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.math-photo-empty-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.math-photo-title {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #145a96;
+}
+
+.math-photo-hint {
+  font-size: 0.84rem;
+  color: #466987;
+  line-height: 1.45;
+}
+
+.math-photo-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.math-photo-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0.55rem 1rem;
+  font-size: 0.92rem;
+  touch-action: manipulation;
+}
+
+.math-photo-btn-camera {
+  background: #1d7fd4;
+  color: #ffffff;
+}
+
+.math-photo-btn-camera:hover:not(:disabled) {
+  background: #166cb8;
+}
+
+.math-photo-btn-gallery {
+  background: #e4f2fe;
+  color: #145a96;
+}
+
+.math-photo-btn-gallery:hover:not(:disabled) {
+  background: #d3e9fc;
+}
+
+.math-photo-attached {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.math-photo-thumb-btn {
+  position: relative;
+  display: block;
+  padding: 0;
+  border: 2px solid #b5d6f3;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #ffffff;
+  cursor: zoom-in;
+  flex: none;
+  width: 112px;
+  height: 84px;
+  touch-action: manipulation;
+}
+
+.math-photo-thumb-btn:hover {
+  border-color: #1d7fd4;
+}
+
+.math-photo-thumb {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.math-photo-zoom-badge {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 4px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  color: #ffffff;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-align: center;
+  pointer-events: none;
+}
+
+.math-photo-meta {
+  flex: 1 1 200px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.math-photo-meta-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.math-photo-meta-text strong {
+  font-size: 0.92rem;
+  color: #17375a;
+}
+
+.math-photo-size {
+  font-size: 0.82rem;
+  color: #4b6f8d;
+}
+
+.math-photo-attached-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.math-photo-btn-sm {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0.45rem 0.9rem;
+  font-size: 0.88rem;
+  touch-action: manipulation;
+}
+
+.math-photo-btn-remove {
+  background: #fff1f2;
+  color: #b42318;
+}
+
+.math-photo-btn-remove:hover:not(:disabled) {
+  background: #ffe4e6;
+}
+
+.math-photo-error {
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fff1f2;
+  color: #9f1239;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.math-photo-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgba(15, 23, 42, 0.84);
+  backdrop-filter: blur(4px);
+}
+
+.math-photo-lightbox-inner {
+  width: min(920px, 100%);
+  max-height: 92dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 18px;
+  background: #ffffff;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35);
+}
+
+.math-photo-lightbox-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: #17375a;
+}
+
+.math-photo-lightbox-close {
+  min-height: 44px;
+  padding: 0.45rem 0.95rem;
+}
+
+.math-photo-lightbox-img {
+  width: 100%;
+  max-height: calc(92dvh - 96px);
+  object-fit: contain;
+  border-radius: 12px;
+  background: #f4f8fc;
+}
+
+.essay-recognized-box {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #ffffff;
+  border: 1px solid #cfe3f5;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.essay-recognized-title {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: #145a96;
+}
+
+.essay-recognized-text {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: #17375a;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
 /* Exam Bottom Nav & Question Navigator */
 
 .exam-qnav-backdrop {
@@ -3577,6 +3845,16 @@ a.btn {
   .essay-hint-btn,
   .random-roll-btn {
     width: 100%;
+  }
+
+  .math-photo-actions .math-photo-btn,
+  .math-photo-attached-actions .math-photo-btn-sm {
+    flex: 1 1 auto;
+  }
+
+  .math-photo-thumb-btn {
+    width: 100px;
+    height: 76px;
   }
 
   .exam-timer-row {

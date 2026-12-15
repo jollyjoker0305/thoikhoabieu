@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { MathPhotoInput } from '@/components/math-photo-input';
 import { RichText } from '@/components/rich-text';
 import { SpeakButton, VoiceInputButton, stopAllSpeech, stripSpeechMarkers } from '@/components/voice-controls';
 import { gradeEssayByKeywords, roundQuarter } from '@/lib/essay-grader';
@@ -31,6 +32,7 @@ export type ExamAttemptPayload = {
   mcqAnswers: Record<string, number>;
   tfAnswers: Record<string, boolean>;
   essayAnswers: Record<string, string>;
+  essayImages?: Record<string, string>;
   essayGrades: Record<string, EssayGradeResult>;
   imperfectIds: string[];
 };
@@ -103,6 +105,7 @@ export function ExamRunner({
   const isHistoryReview = Boolean(initialAttempt);
   const activeExam = initialAttempt ? initialAttempt.examSnapshot : exam;
   const promptLang = subjectId === 'tieng-anh' ? 'en' : 'vi';
+  const isMathSubject = subjectId === 'toan';
 
   const [mcqAnswers, setMcqAnswers] = useState<Record<string, number>>(() =>
     initialAttempt ? { ...initialAttempt.mcqAnswers } : {},
@@ -112,6 +115,12 @@ export function ExamRunner({
   );
   const [essayAnswers, setEssayAnswers] = useState<Record<string, string>>(() =>
     initialAttempt ? { ...initialAttempt.essayAnswers } : {},
+  );
+  const [essayImages, setEssayImages] = useState<Record<string, string>>(() =>
+    initialAttempt?.essayImages ? { ...initialAttempt.essayImages } : {},
+  );
+  const [essayThumbs, setEssayThumbs] = useState<Record<string, string>>(() =>
+    initialAttempt?.essayImages ? { ...initialAttempt.essayImages } : {},
   );
   const [openHints, setOpenHints] = useState<Record<string, boolean>>({});
   const [submitted, setSubmitted] = useState<boolean>(() => Boolean(initialAttempt));
@@ -136,6 +145,8 @@ export function ExamRunner({
       setMcqAnswers({ ...initialAttempt.mcqAnswers });
       setTfAnswers({ ...initialAttempt.tfAnswers });
       setEssayAnswers({ ...initialAttempt.essayAnswers });
+      setEssayImages(initialAttempt.essayImages ? { ...initialAttempt.essayImages } : {});
+      setEssayThumbs(initialAttempt.essayImages ? { ...initialAttempt.essayImages } : {});
       setEssayGrades({ ...initialAttempt.essayGrades });
       setOpenHints({});
       setSubmitted(true);
@@ -153,6 +164,8 @@ export function ExamRunner({
     setMcqAnswers({});
     setTfAnswers({});
     setEssayAnswers({});
+    setEssayImages({});
+    setEssayThumbs({});
     setOpenHints({});
     setSubmitted(false);
     setGrading(false);
@@ -312,10 +325,15 @@ export function ExamRunner({
       if (done) count += 1;
     }
     for (const q of essayQuestions) {
-      if ((essayAnswers[q.id] ?? '').trim().length > 0) count += 1;
+      if (
+        (essayAnswers[q.id] ?? '').trim().length > 0 ||
+        (isMathSubject && Boolean(essayImages[q.id]))
+      ) {
+        count += 1;
+      }
     }
     return count;
-  }, [mcqQuestions, tfQuestions, essayQuestions, mcqAnswers, tfAnswers, essayAnswers]);
+  }, [mcqQuestions, tfQuestions, essayQuestions, mcqAnswers, tfAnswers, essayAnswers, isMathSubject, essayImages]);
 
   const questionStatuses = useMemo(() => {
     return visibleQuestions.map((question, idx) => {
@@ -331,7 +349,9 @@ export function ExamRunner({
           else if (doneCount === question.statements.length) status = 'answered';
           else status = 'partial';
         } else {
-          status = (essayAnswers[question.id] ?? '').trim().length > 0 ? 'answered' : 'unanswered';
+          const hasText = (essayAnswers[question.id] ?? '').trim().length > 0;
+          const hasPhoto = isMathSubject && Boolean(essayImages[question.id]);
+          status = hasText || hasPhoto ? 'answered' : 'unanswered';
         }
       } else {
         if (question.kind === 'mcq') {
@@ -366,7 +386,7 @@ export function ExamRunner({
 
       return { question, number, status, statusLabel };
     });
-  }, [visibleQuestions, submitted, mcqAnswers, tfAnswers, essayAnswers, essayGrades]);
+  }, [visibleQuestions, submitted, mcqAnswers, tfAnswers, essayAnswers, essayGrades, isMathSubject, essayImages]);
 
   const correctQuestionCount = useMemo(
     () => questionStatuses.filter((item) => item.status === 'correct').length,
@@ -457,12 +477,16 @@ export function ExamRunner({
     setTimerRunning(false);
 
     const nextGrades: Record<string, EssayGradeResult> = {};
-    const hasNonEmptyEssay = essayQuestions.some((q) => (essayAnswers[q.id] ?? '').trim().length > 0);
+    const hasAnyEssayContent = essayQuestions.some(
+      (q) =>
+        (essayAnswers[q.id] ?? '').trim().length > 0 ||
+        (isMathSubject && Boolean(essayImages[q.id])),
+    );
 
     if (essayQuestions.length > 0) {
       let batchResults: Record<string, EssayGradeResult> | null = null;
 
-      if (hasNonEmptyEssay) {
+      if (hasAnyEssayContent) {
         try {
           const res = await fetch('/api/grade-essay', {
             method: 'POST',
@@ -473,6 +497,7 @@ export function ExamRunner({
               items: essayQuestions.map((q) => ({
                 questionId: q.id,
                 studentAnswer: essayAnswers[q.id] ?? '',
+                ...(isMathSubject && essayImages[q.id] ? { imageDataUrl: essayImages[q.id] } : {}),
               })),
             }),
           });
@@ -489,8 +514,24 @@ export function ExamRunner({
 
       for (const q of essayQuestions) {
         const studentAnswer = essayAnswers[q.id] ?? '';
+        const hasPhoto = isMathSubject && Boolean(essayImages[q.id]);
         const graded = batchResults?.[q.id];
-        nextGrades[q.id] = graded ?? gradeEssayByKeywords(studentAnswer, q);
+        if (graded) {
+          nextGrades[q.id] = graded;
+        } else if (!studentAnswer.trim() && hasPhoto) {
+          nextGrades[q.id] = {
+            score: 0,
+            maxScore: q.points,
+            method: 'keyword',
+            feedback:
+              'AI tạm không khả dụng nên chưa đọc được ảnh bài làm viết tay. Em hãy thử nộp lại sau ít phút hoặc gõ kết quả vào ô chữ nhé.',
+            strengths: [],
+            missingIdeas: q.rubric.map((r) => r.label),
+            matchedKeywords: [],
+          };
+        } else {
+          nextGrades[q.id] = gradeEssayByKeywords(studentAnswer, q);
+        }
       }
     }
 
@@ -506,6 +547,13 @@ export function ExamRunner({
       const essaySum = roundQuarter(essayQuestions.reduce((s, q) => s + (nextGrades[q.id]?.score ?? 0), 0));
       const finalScore = roundQuarter(objectiveBreakdown.earned + essaySum);
       const submittedAt = Date.now();
+      const savedEssayImages = isMathSubject
+        ? Object.fromEntries(
+            essayQuestions
+              .map((q) => [q.id, essayThumbs[q.id]] as const)
+              .filter((entry): entry is readonly [string, string] => Boolean(entry[1])),
+          )
+        : {};
       onExamGraded?.(activeExam.id, finalScore, maxScore);
       onAttemptSaved?.({
         examId: activeExam.id,
@@ -521,6 +569,7 @@ export function ExamRunner({
         mcqAnswers: { ...mcqAnswers },
         tfAnswers: { ...tfAnswers },
         essayAnswers: { ...essayAnswers },
+        ...(Object.keys(savedEssayImages).length > 0 ? { essayImages: savedEssayImages } : {}),
         essayGrades: nextGrades,
         imperfectIds: nextImperfectIds,
       });
@@ -537,6 +586,8 @@ export function ExamRunner({
     setMcqAnswers({});
     setTfAnswers({});
     setEssayAnswers({});
+    setEssayImages({});
+    setEssayThumbs({});
     setEssayGrades({});
     setSubmitted(false);
     setRetryIds(null);
@@ -1146,11 +1197,40 @@ export function ExamRunner({
 
               {question.hint && !submitted && hintOpen ? <p className="essay-hint">{question.hint}</p> : null}
 
+              {isMathSubject ? (
+                <MathPhotoInput
+                  disabled={submitted}
+                  imageDataUrl={essayImages[question.id]}
+                  onChange={(uploadDataUrl, thumbDataUrl) => {
+                    setEssayImages((prev) => {
+                      if (!uploadDataUrl) {
+                        const next = { ...prev };
+                        delete next[question.id];
+                        return next;
+                      }
+                      return { ...prev, [question.id]: uploadDataUrl };
+                    });
+                    setEssayThumbs((prev) => {
+                      if (!thumbDataUrl) {
+                        const next = { ...prev };
+                        delete next[question.id];
+                        return next;
+                      }
+                      return { ...prev, [question.id]: thumbDataUrl };
+                    });
+                  }}
+                />
+              ) : null}
+
               <textarea
                 className="essay-textarea"
                 rows={5}
                 disabled={submitted}
-                placeholder="Nhập hoặc bấm 🎙️ Nói câu trả lời của em vào đây (nêu đủ các ý chính và từ khóa quan trọng)..."
+                placeholder={
+                  isMathSubject
+                    ? 'Hoặc gõ lời giải / kết quả vào đây (có thể nộp chỉ bằng ảnh chụp bài làm viết tay ở trên)...'
+                    : 'Nhập hoặc bấm 🎙️ Nói câu trả lời của em vào đây (nêu đủ các ý chính và từ khóa quan trọng)...'
+                }
                 value={answerText}
                 onChange={(e) => setEssayAnswers((prev) => ({ ...prev, [question.id]: e.target.value }))}
               />
@@ -1165,6 +1245,12 @@ export function ExamRunner({
                       {grade.method === 'ai' ? `AI chấm (${grade.provider ?? 'Free AI'})` : 'So sánh từ khóa'}
                     </span>
                   </div>
+                  {grade.recognizedText?.trim() ? (
+                    <div className="essay-recognized-box">
+                      <span className="essay-recognized-title">AI đọc từ ảnh bài làm:</span>
+                      <p className="essay-recognized-text">{grade.recognizedText.trim()}</p>
+                    </div>
+                  ) : null}
                   <div className="essay-feedback-row">
                     <p className="essay-grade-feedback">{grade.feedback}</p>
                     <SpeakButton

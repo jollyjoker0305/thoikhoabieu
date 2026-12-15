@@ -26,6 +26,8 @@ export type ExamAttemptRecord = {
   mcqAnswers: Record<string, number>;
   tfAnswers: Record<string, boolean>;
   essayAnswers: Record<string, string>;
+  /** Small JPEG thumbnails (<= 480px) of handwritten Math essay photos for history review */
+  essayImages?: Record<string, string>;
   essayGrades: Record<string, EssayGradeResult>;
   imperfectIds: string[];
 };
@@ -62,6 +64,20 @@ function isValidAttemptRecord(value: unknown): value is ExamAttemptRecord {
 }
 
 function normalizeAttemptRecord(item: ExamAttemptRecord): ExamAttemptRecord {
+  const rawEssayImages =
+    item.essayImages && typeof item.essayImages === 'object'
+      ? Object.fromEntries(
+          Object.entries(item.essayImages).filter(
+            (entry): entry is [string, string] =>
+              typeof entry[0] === 'string' &&
+              typeof entry[1] === 'string' &&
+              entry[1].startsWith('data:image/'),
+          ),
+        )
+      : undefined;
+  const essayImages =
+    rawEssayImages && Object.keys(rawEssayImages).length > 0 ? rawEssayImages : undefined;
+
   return {
     ...item,
     objectiveScore: typeof item.objectiveScore === 'number' ? item.objectiveScore : 0,
@@ -71,6 +87,7 @@ function normalizeAttemptRecord(item: ExamAttemptRecord): ExamAttemptRecord {
     mcqAnswers: item.mcqAnswers && typeof item.mcqAnswers === 'object' ? item.mcqAnswers : {},
     tfAnswers: item.tfAnswers && typeof item.tfAnswers === 'object' ? item.tfAnswers : {},
     essayAnswers: item.essayAnswers && typeof item.essayAnswers === 'object' ? item.essayAnswers : {},
+    ...(essayImages ? { essayImages } : { essayImages: undefined }),
     essayGrades: item.essayGrades && typeof item.essayGrades === 'object' ? item.essayGrades : {},
     imperfectIds: Array.isArray(item.imperfectIds)
       ? item.imperfectIds.filter((id): id is string => typeof id === 'string')
@@ -123,10 +140,19 @@ function persistStudyProgress(progress: StudyProgress): StudyProgress {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(candidate));
       return candidate;
     } catch (err) {
-      if (candidate.attempts.length > 0 && isQuotaError(err)) {
+      if (candidate.attempts.length > 1 && isQuotaError(err)) {
         candidate = {
           ...candidate,
           attempts: candidate.attempts.slice(0, -1),
+        };
+        continue;
+      }
+      if (candidate.attempts.length === 1 && candidate.attempts[0]?.essayImages) {
+        const { essayImages: _dropped, ...rest } = candidate.attempts[0];
+        void _dropped;
+        candidate = {
+          ...candidate,
+          attempts: [rest],
         };
         continue;
       }

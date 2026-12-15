@@ -21,6 +21,7 @@ type AiRawCriterion = {
 
 type AiRawGrade = {
   questionId?: unknown;
+  recognizedText?: unknown;
   criteria?: unknown;
   score?: unknown;
   feedback?: unknown;
@@ -32,24 +33,70 @@ type AiRawBatchResponse = AiRawGrade & {
   grades?: unknown;
 };
 
+type ParsedImage = {
+  mimeType: 'image/jpeg' | 'image/png' | 'image/webp';
+  data: string;
+};
+
+type GeminiContentPart =
+  | { text: string }
+  | { inlineData: { mimeType: string; data: string } };
+
 type ResolvedEssayItem = {
   questionId: string;
   question: EssayQuestion;
   studentAnswer: string;
+  image?: ParsedImage;
   criterionMaxPoints: number[];
 };
 
 const RATE_WINDOW_MS = 10 * 60 * 1000;
 const RATE_LIMIT = 40;
 const MAX_BATCH_ITEMS = 20;
+const MAX_BATCH_IMAGES = 6;
+const MAX_IMAGE_BASE64_LENGTH = 1_572_864; // ~1.5 MB base64 cap per photo
 const ipHits = new Map<string, number[]>();
 
 const AI_FALLBACK_ERROR_NOTE = '(AI tạm lỗi, hệ thống đã chấm dự phòng bằng từ khóa.)';
 const AI_FALLBACK_RATE_LIMIT_NOTE =
   '(AI đang tạm nghỉ do giới hạn lượt chấm, hệ thống đã chấm dự phòng bằng từ khóa.)';
+const PHOTO_ONLY_AI_UNAVAILABLE_FEEDBACK =
+  'AI tạm không khả dụng nên chưa đọc được ảnh bài làm viết tay. Em hãy thử nộp lại sau ít phút hoặc gõ kết quả vào ô chữ nhé.';
+
+const DATA_URL_IMAGE_RE = /^data:image\/(jpeg|jpg|png|webp);base64,([A-Za-z0-9+/=\s]+)$/i;
 
 const PLACEHOLDER_EVIDENCE_RE =
   /^(khong\s*(co|neu|de cap|viet|thay|tim thay)|chua\s*(co|neu|de cap|viet)|none|n\/a|null|empty|-+|\.+)$/i;
+
+function parseImageDataUrl(
+  raw: unknown,
+): { ok: true; image?: ParsedImage } | { ok: false; error: string } {
+  if (raw === undefined || raw === null || raw === '') {
+    return { ok: true, image: undefined };
+  }
+  if (typeof raw !== 'string') {
+    return { ok: false, error: 'Định dạng ảnh bài làm không hợp lệ.' };
+  }
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { ok: true, image: undefined };
+  }
+  const match = trimmed.match(DATA_URL_IMAGE_RE);
+  if (!match) {
+    return { ok: false, error: 'Chỉ hỗ trợ ảnh JPG, PNG hoặc WebP dạng base64.' };
+  }
+  const subtype = match[1].toLowerCase();
+  const mimeType: ParsedImage['mimeType'] =
+    subtype === 'png' ? 'image/png' : subtype === 'webp' ? 'image/webp' : 'image/jpeg';
+  const data = match[2].replace(/\s+/g, '');
+  if (!data) {
+    return { ok: false, error: 'Dữ liệu ảnh bài làm bị trống.' };
+  }
+  if (data.length > MAX_IMAGE_BASE64_LENGTH) {
+    return { ok: false, error: 'Ảnh bài làm vượt quá dung lượng cho phép (tối đa 1,5 MB).' };
+  }
+  return { ok: true, image: { mimeType, data } };
+}
 
 function isRateLimited(ip: string): boolean {
   const now = Date.now();
@@ -116,9 +163,10 @@ function computeCriterionMaxPoints(question: EssayQuestion): number[] {
 
 function buildBatchGradingPrompt(subjectName: string, items: ResolvedEssayItem[]): string {
   const hasRubriclessItem = items.some((item) => item.question.rubric.length === 0);
+  const hasAnyPhoto = items.some((item) => Boolean(item.image));
 
   const questionBlocks = items.map((item, idx) => {
-    const { questionId, question, studentAnswer, criterionMaxPoints } = item;
+    const { questionId, question, studentAnswer, image, criterionMaxPoints } = item;
     const cleanSample = question.sampleAnswer.replace(/\[\[|\]\]/g, '');
     const lines: string[] = [
       `=== CÂU ${idx + 1} | questionId: "${questionId}" | Thang điểm tối đa: ${formatPoints(question.points)} điểm ===`,
@@ -144,7 +192,20 @@ function buildBatchGradingPrompt(subjectName: string, items: ResolvedEssayItem[]
       );
     }
 
-    lines.push(`Bài làm của học sinh:\n"""\n${studentAnswer.slice(0, 2500)}\n"""`);
+    if (image) {
+      if (studentAnswer.trim()) {
+        lines.push(`Bài làm của học sinh (gõ văn bản):\n"""\n${studentAnswer.slice(0, 2500)}\n"""`);
+        lines.push(
+          `[Có ảnh bài làm viết tay đính kèm bên dưới — xem mục "=== ẢNH BÀI LÀM CỦA CÂU ${questionId} ==="]`,
+        );
+      } else {
+        lines.push(
+          `Bài làm của học sinh: (không gõ chữ) [Có ảnh bài làm viết tay đính kèm bên dưới — xem mục "=== ẢNH BÀI LÀM CỦA CÂU ${questionId} ==="]`,
+        );
+      }
+    } else {
+      lines.push(`Bài làm của học sinh:\n"""\n${studentAnswer.slice(0, 2500)}\n"""`);
+    }
     return lines.join('\n');
   });
 
@@ -153,12 +214,17 @@ function buildBatchGradingPrompt(subjectName: string, items: ResolvedEssayItem[]
     '  "grades": [',
     '    {',
     '      "questionId": "<đúng questionId của từng câu hỏi>",',
+    ...(hasAnyPhoto
+      ? [
+          '      "recognizedText": "<chỉ dùng cho câu có ảnh đính kèm: chép lại ngắn gọn, chính xác các bước giải đọc được từ ảnh viết tay; để chuỗi rỗng \\"\\" nếu câu không có ảnh hoặc ảnh không có bài làm>",',
+        ]
+      : []),
     '      "criteria": [',
     '        {',
     '          "index": 1,',
     '          "awarded": 0,',
     '          "status": "full" | "partial" | "missing",',
-    '          "evidence": "<trích ngắn nguyên văn từ bài làm của học sinh chứng minh trực tiếp cho tiêu chí; để chuỗi rỗng \\"\\" nếu học sinh KHÔNG viết>",',
+    '          "evidence": "<trích ngắn nguyên văn từ bài làm của học sinh (hoặc từ các bước viết tay đã chép trong recognizedText) chứng minh trực tiếp cho tiêu chí; để chuỗi rỗng \\"\\" nếu học sinh KHÔNG viết>",',
     '          "note": "<1 câu ngắn giải thích đạt hoặc thiếu gì>"',
     '        }',
     '      ],',
@@ -175,6 +241,16 @@ function buildBatchGradingPrompt(subjectName: string, items: ResolvedEssayItem[]
     '}',
   ];
 
+  const photoRules = hasAnyPhoto
+    ? [
+        '7. ĐỐI VỚI CÂU CÓ ẢNH BÀI LÀM VIẾT TAY ĐÍNH KÈM:',
+        '   - Đọc thật kỹ từng dòng chữ viết tay trong ảnh của đúng questionId đó (chú ý từng dấu trừ/cộng, số mũ, ngoặc, phương trình, bước tính và đáp số cuối cùng).',
+        '   - Ghi chính xác và ngắn gọn những gì học sinh THỰC SỰ VIẾT trong ảnh vào trường "recognizedText" (TUYỆT ĐỐI không chép từ đáp án mẫu, không tự bịa thêm ý c), d)... nếu học sinh bỏ trống trong ảnh).',
+        '   - Chấm nghiêm túc từng tiêu chí theo barem: ý nào học sinh KHÔNG viết trong ảnh (và không gõ chữ) thì BẮT BUỘC cho "awarded": 0, "status": "missing", "evidence": "".',
+        '   - Với trường "evidence" của câu có ảnh, trích trực tiếp biểu thức/bước giải đúng nguyên văn từ bài viết tay trong "recognizedText" (hoặc từ phần văn bản học sinh gõ) chứng minh cho tiêu chí đó.',
+      ]
+    : [];
+
   return [
     `Bạn là giáo viên THCS chấm ${items.length} câu tự luận môn ${subjectName} lớp 6 một cách NGHIÊM TÚC, CHÍNH XÁC và KHÁCH QUAN theo đúng barem điểm.`,
     '',
@@ -188,6 +264,7 @@ function buildBatchGradingPrompt(subjectName: string, items: ResolvedEssayItem[]
     '4. Nếu học sinh chỉ đáp ứng đúng một phần của tiêu chí thì chấm "status": "partial" và cho điểm tỷ lệ phù hợp (nhỏ hơn điểm tối đa của tiêu chí). Chỉ chấm "status": "full" khi đáp ứng đầy đủ yêu cầu của tiêu chí.',
     '5. Chấp nhận cách diễn đạt khác đáp án mẫu hoặc lỗi chính tả nhỏ NẾU học sinh thực sự đã viết rõ đúng ý của tiêu chí.',
     '6. Giữ "note" và "feedback" ngắn gọn, súc tích (1 câu/mục).',
+    ...photoRules,
     '',
     questionBlocks.join('\n\n'),
     '',
@@ -294,15 +371,40 @@ function parseRubricAiGrade(
   parsed: AiRawGrade,
   question: EssayQuestion,
   studentAnswer: string,
+  hasImage: boolean,
   criterionMaxPoints: number[],
   providerLabel: string,
 ): EssayGradeResult | null {
+  const rawRecognizedText =
+    typeof parsed.recognizedText === 'string' ? parsed.recognizedText.trim() : '';
+  const normRecognizedText = normalizeVietnamese(rawRecognizedText);
+  const validRecognizedText =
+    hasImage &&
+    rawRecognizedText.length > 0 &&
+    Boolean(normRecognizedText) &&
+    !PLACEHOLDER_EVIDENCE_RE.test(normRecognizedText)
+      ? rawRecognizedText.slice(0, 3000)
+      : '';
+
+  // Grounding source:
+  // - Text-only items: exact check against studentAnswer.
+  // - Photo items: validate against (recognizedText + ' ' + studentAnswer), and require non-empty
+  //   recognizedText whenever studentAnswer is blank so photo-only submissions cannot hallucinate credit.
+  const groundingSource = hasImage
+    ? !studentAnswer.trim() && !validRecognizedText
+      ? ''
+      : `${validRecognizedText} ${studentAnswer}`.trim()
+    : studentAnswer;
+
   if (question.rubric.length === 0) {
     const numericScore = typeof parsed.score === 'number' ? parsed.score : Number(parsed.score);
     if (!Number.isFinite(numericScore)) {
       return null;
     }
-    const score = Math.max(0, Math.min(question.points, roundQuarter(numericScore)));
+    const score =
+      hasImage && !studentAnswer.trim() && !validRecognizedText
+        ? 0
+        : Math.max(0, Math.min(question.points, roundQuarter(numericScore)));
     const feedback =
       typeof parsed.feedback === 'string' && parsed.feedback.trim()
         ? parsed.feedback.trim()
@@ -313,6 +415,7 @@ function parseRubricAiGrade(
       maxScore: question.points,
       method: 'ai',
       provider: providerLabel,
+      ...(validRecognizedText ? { recognizedText: validRecognizedText } : {}),
       feedback,
       strengths: toStringList(parsed.strengths),
       missingIdeas: toStringList(parsed.missingIdeas),
@@ -364,7 +467,7 @@ function parseRubricAiGrade(
     }
 
     let forcedZero = false;
-    if (status === 'missing' || !isValidGroundedEvidence(evidence, studentAnswer)) {
+    if (status === 'missing' || !isValidGroundedEvidence(evidence, groundingSource)) {
       if (awarded > 0) forcedZero = true;
       awarded = 0;
       status = 'missing';
@@ -402,6 +505,7 @@ function parseRubricAiGrade(
     maxScore: question.points,
     method: 'ai',
     provider: providerLabel,
+    ...(validRecognizedText ? { recognizedText: validRecognizedText } : {}),
     feedback,
     strengths,
     missingIdeas,
@@ -463,13 +567,13 @@ type AiCallResult =
   | { ok: false; reason: string };
 
 async function callGemini(
-  prompt: string,
+  parts: GeminiContentPart[],
   maxOutputTokens: number,
   timeoutMs: number,
 ): Promise<AiCallResult> {
   const result = await callGeminiGenerateContent(
     {
-      contents: [{ parts: [{ text: prompt }] }],
+      contents: [{ parts }],
       generationConfig: {
         temperature: 0.1,
         maxOutputTokens,
@@ -563,6 +667,21 @@ function buildKeywordFallback(
   };
 }
 
+function buildItemFallback(item: ResolvedEssayItem, note?: string): EssayGradeResult {
+  if (!item.studentAnswer.trim() && Boolean(item.image)) {
+    return {
+      score: 0,
+      maxScore: item.question.points,
+      method: 'keyword',
+      feedback: PHOTO_ONLY_AI_UNAVAILABLE_FEEDBACK,
+      strengths: [],
+      missingIdeas: item.question.rubric.map((r) => r.label),
+      matchedKeywords: [],
+    };
+  }
+  return buildKeywordFallback(item.studentAnswer, item.question, note);
+}
+
 async function gradeEssayBatch(
   request: NextRequest,
   subjectId: string,
@@ -575,7 +694,7 @@ async function gradeEssayBatch(
   const nonEmptyItems: ResolvedEssayItem[] = [];
 
   for (const item of resolvedItems) {
-    if (!item.studentAnswer.trim()) {
+    if (!item.studentAnswer.trim() && !item.image) {
       // Empty answer -> instant 0-point result without spending AI tokens
       results[item.questionId] = gradeEssayByKeywords(item.studentAnswer, item.question);
     } else {
@@ -583,9 +702,10 @@ async function gradeEssayBatch(
     }
   }
 
+  const photoCount = nonEmptyItems.filter((item) => Boolean(item.image)).length;
   const provider = activeProvider();
   console.info(
-    `[grade-essay] subject=${subjectId} exam=${examId} total=${resolvedItems.length} nonEmpty=${nonEmptyItems.length} provider=${provider?.id ?? 'none'}`,
+    `[grade-essay] subject=${subjectId} exam=${examId} total=${resolvedItems.length} nonEmpty=${nonEmptyItems.length} photos=${photoCount} provider=${provider?.id ?? 'none'}`,
   );
 
   if (nonEmptyItems.length === 0) {
@@ -595,13 +715,13 @@ async function gradeEssayBatch(
     return results;
   }
 
-  // No AI provider configured -> use keyword grader directly
+  // No AI provider configured -> use fallback directly
   if (!provider) {
     console.warn(
-      `[grade-essay] subject=${subjectId} exam=${examId} fallback=keyword reason="no AI API key configured"`,
+      `[grade-essay] subject=${subjectId} exam=${examId} photos=${photoCount} fallback=keyword reason="no AI API key configured"`,
     );
     for (const item of nonEmptyItems) {
-      results[item.questionId] = gradeEssayByKeywords(item.studentAnswer, item.question);
+      results[item.questionId] = buildItemFallback(item);
     }
     return results;
   }
@@ -609,30 +729,38 @@ async function gradeEssayBatch(
   const ip = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local';
   if (isRateLimited(ip)) {
     console.warn(
-      `[grade-essay] subject=${subjectId} exam=${examId} fallback=keyword reason="rate limit exceeded (${RATE_LIMIT} req/${RATE_WINDOW_MS / 60000}m)"`,
+      `[grade-essay] subject=${subjectId} exam=${examId} photos=${photoCount} fallback=keyword reason="rate limit exceeded (${RATE_LIMIT} req/${RATE_WINDOW_MS / 60000}m)"`,
     );
     for (const item of nonEmptyItems) {
-      results[item.questionId] = buildKeywordFallback(
-        item.studentAnswer,
-        item.question,
-        AI_FALLBACK_RATE_LIMIT_NOTE,
-      );
+      results[item.questionId] = buildItemFallback(item, AI_FALLBACK_RATE_LIMIT_NOTE);
     }
     return results;
   }
 
   const prompt = buildBatchGradingPrompt(subjectName, nonEmptyItems);
-  // Provide generous output token headroom for batched JSON criteria while capping sensibly.
-  const geminiMaxOutputTokens = Math.min(8192, 1800 * nonEmptyItems.length + 1200);
+  // Provide generous output token headroom for batched JSON criteria + handwritten photo transcriptions.
+  const geminiMaxOutputTokens = Math.min(8192, 1800 * nonEmptyItems.length + photoCount * 400 + 1200);
   const openAiMaxTokens = Math.min(4096, 900 * nonEmptyItems.length + 512);
   // With Gemma 4 thinkingLevel=MINIMAL, 2-item batches typically complete in ~15-22s;
-  // cap per-attempt timeout at 36s so fallback to Gemini Flash still finishes well under maxDuration=60s.
-  const timeoutMs = Math.min(36000, 26000 + nonEmptyItems.length * 3000);
+  // cap per-attempt timeout at 38s so fallback to Gemini Flash still finishes well under maxDuration=60s.
+  const timeoutMs = Math.min(38000, 26000 + nonEmptyItems.length * 3000 + photoCount * 2000);
 
   let aiResult: AiCallResult;
 
   if (provider.id === 'gemini') {
-    aiResult = await callGemini(prompt, geminiMaxOutputTokens, timeoutMs);
+    const parts: GeminiContentPart[] = [{ text: prompt }];
+    for (const item of nonEmptyItems) {
+      if (item.image) {
+        parts.push({ text: `=== ẢNH BÀI LÀM CỦA CÂU ${item.questionId} ===` });
+        parts.push({
+          inlineData: {
+            mimeType: item.image.mimeType,
+            data: item.image.data,
+          },
+        });
+      }
+    }
+    aiResult = await callGemini(parts, geminiMaxOutputTokens, timeoutMs);
   } else if (provider.id === 'groq') {
     aiResult = await callOpenAiCompatible(
       'https://api.groq.com/openai/v1/chat/completions',
@@ -656,14 +784,10 @@ async function gradeEssayBatch(
 
   if (!aiResult.ok) {
     console.warn(
-      `[grade-essay] subject=${subjectId} exam=${examId} fallback=keyword reason="AI provider failed: ${aiResult.reason}"`,
+      `[grade-essay] subject=${subjectId} exam=${examId} photos=${photoCount} fallback=keyword reason="AI provider failed: ${aiResult.reason}"`,
     );
     for (const item of nonEmptyItems) {
-      results[item.questionId] = buildKeywordFallback(
-        item.studentAnswer,
-        item.question,
-        AI_FALLBACK_ERROR_NOTE,
-      );
+      results[item.questionId] = buildItemFallback(item, AI_FALLBACK_ERROR_NOTE);
     }
     return results;
   }
@@ -671,14 +795,10 @@ async function gradeEssayBatch(
   const parsed = extractJsonObject(aiResult.text);
   if (!parsed) {
     console.warn(
-      `[grade-essay] subject=${subjectId} exam=${examId} model=${aiResult.model} fallback=keyword reason="failed to parse AI batch JSON response"`,
+      `[grade-essay] subject=${subjectId} exam=${examId} photos=${photoCount} model=${aiResult.model} fallback=keyword reason="failed to parse AI batch JSON response"`,
     );
     for (const item of nonEmptyItems) {
-      results[item.questionId] = buildKeywordFallback(
-        item.studentAnswer,
-        item.question,
-        AI_FALLBACK_ERROR_NOTE,
-      );
+      results[item.questionId] = buildItemFallback(item, AI_FALLBACK_ERROR_NOTE);
     }
     return results;
   }
@@ -701,6 +821,7 @@ async function gradeEssayBatch(
           rawGrade,
           item.question,
           item.studentAnswer,
+          Boolean(item.image),
           item.criterionMaxPoints,
           providerLabel,
         )
@@ -712,20 +833,16 @@ async function gradeEssayBatch(
       scoreSummary.push(`${item.questionId}=${parsedGrade.score}/${parsedGrade.maxScore}`);
     } else {
       console.warn(
-        `[grade-essay] subject=${subjectId} exam=${examId} questionId=${item.questionId} model=${aiResult.model} fallback=keyword reason="${rawGrade ? 'invalid rubric payload in AI JSON' : 'questionId missing in AI batch JSON'}"`,
+        `[grade-essay] subject=${subjectId} exam=${examId} questionId=${item.questionId} photos=${photoCount} model=${aiResult.model} fallback=keyword reason="${rawGrade ? 'invalid rubric payload in AI JSON' : 'questionId missing in AI batch JSON'}"`,
       );
-      const fallbackGrade = buildKeywordFallback(
-        item.studentAnswer,
-        item.question,
-        AI_FALLBACK_ERROR_NOTE,
-      );
+      const fallbackGrade = buildItemFallback(item, AI_FALLBACK_ERROR_NOTE);
       results[item.questionId] = fallbackGrade;
       scoreSummary.push(`${item.questionId}=${fallbackGrade.score}/${fallbackGrade.maxScore}(kw)`);
     }
   }
 
   console.info(
-    `[grade-essay] subject=${subjectId} exam=${examId} DONE in ${Date.now() - startedAt}ms ai=${aiGradedCount}/${nonEmptyItems.length} provider="${providerLabel}" scores=[${scoreSummary.join(', ')}]`,
+    `[grade-essay] subject=${subjectId} exam=${examId} DONE in ${Date.now() - startedAt}ms ai=${aiGradedCount}/${nonEmptyItems.length} photos=${photoCount} provider="${providerLabel}" scores=[${scoreSummary.join(', ')}]`,
   );
 
   return results;
@@ -744,6 +861,7 @@ type PostBody = {
   examId?: unknown;
   questionId?: unknown;
   studentAnswer?: unknown;
+  imageDataUrl?: unknown;
   items?: unknown;
 };
 
@@ -762,7 +880,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Thiếu thông tin môn học hoặc đề thi.' }, { status: 400 });
   }
 
-  // Batched mode (primary): { subjectId, examId, items: [{ questionId, studentAnswer }] }
+  // Batched mode (primary): { subjectId, examId, items: [{ questionId, studentAnswer, imageDataUrl? }] }
   if (Array.isArray(body.items)) {
     if (body.items.length === 0) {
       return NextResponse.json({ results: {} });
@@ -774,24 +892,43 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const deduped = new Map<string, string>();
+    const deduped = new Map<string, { studentAnswer: string; image?: ParsedImage }>();
     for (const rawItem of body.items) {
       if (!rawItem || typeof rawItem !== 'object') {
         return NextResponse.json({ error: 'Danh sách câu hỏi không hợp lệ.' }, { status: 400 });
       }
-      const entry = rawItem as { questionId?: unknown; studentAnswer?: unknown };
+      const entry = rawItem as {
+        questionId?: unknown;
+        studentAnswer?: unknown;
+        imageDataUrl?: unknown;
+      };
       const qid = typeof entry.questionId === 'string' ? entry.questionId.trim() : '';
       const ans = entry.studentAnswer === undefined ? '' : entry.studentAnswer;
       if (!qid || typeof ans !== 'string') {
         return NextResponse.json({ error: 'Thiếu thông tin câu hỏi trong danh sách.' }, { status: 400 });
       }
-      deduped.set(qid, ans);
+      const parsedImage = parseImageDataUrl(entry.imageDataUrl);
+      if (!parsedImage.ok) {
+        return NextResponse.json({ error: parsedImage.error }, { status: 400 });
+      }
+      deduped.set(qid, { studentAnswer: ans, image: parsedImage.image });
+    }
+
+    let totalImages = 0;
+    for (const value of deduped.values()) {
+      if (value.image) totalImages += 1;
+    }
+    if (totalImages > MAX_BATCH_IMAGES) {
+      return NextResponse.json(
+        { error: `Số lượng ảnh bài làm vượt quá giới hạn (tối đa ${MAX_BATCH_IMAGES} ảnh/lần).` },
+        { status: 400 },
+      );
     }
 
     const resolvedItems: ResolvedEssayItem[] = [];
     let resolvedSubjectName = '';
 
-    for (const [qid, studentAnswer] of deduped.entries()) {
+    for (const [qid, payload] of deduped.entries()) {
       const found = findEssayQuestion(subjectId, examId, qid);
       if (!found) {
         return NextResponse.json(
@@ -803,7 +940,8 @@ export async function POST(request: NextRequest) {
       resolvedItems.push({
         questionId: qid,
         question: found.question,
-        studentAnswer,
+        studentAnswer: payload.studentAnswer,
+        image: payload.image,
         criterionMaxPoints: computeCriterionMaxPoints(found.question),
       });
     }
@@ -818,11 +956,16 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ results });
   }
 
-  // Single-question mode (backward-compatible): { subjectId, examId, questionId, studentAnswer }
+  // Single-question mode (backward-compatible): { subjectId, examId, questionId, studentAnswer, imageDataUrl? }
   const questionId = typeof body.questionId === 'string' ? body.questionId.trim() : '';
   const studentAnswer = body.studentAnswer === undefined ? '' : body.studentAnswer;
   if (!questionId || typeof studentAnswer !== 'string') {
     return NextResponse.json({ error: 'Thiếu thông tin câu hỏi.' }, { status: 400 });
+  }
+
+  const parsedImage = parseImageDataUrl(body.imageDataUrl);
+  if (!parsedImage.ok) {
+    return NextResponse.json({ error: parsedImage.error }, { status: 400 });
   }
 
   const found = findEssayQuestion(subjectId, examId, questionId);
@@ -835,6 +978,7 @@ export async function POST(request: NextRequest) {
       questionId,
       question: found.question,
       studentAnswer,
+      image: parsedImage.image,
       criterionMaxPoints: computeCriterionMaxPoints(found.question),
     },
   ]);

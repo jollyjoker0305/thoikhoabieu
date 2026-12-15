@@ -149,6 +149,7 @@ export type EssayGradeResult = {
   maxScore: number;
   method: 'ai' | 'keyword';
   provider?: string;
+  recognizedText?: string;
   feedback: string;
   strengths: string[];
   missingIdeas: string[];

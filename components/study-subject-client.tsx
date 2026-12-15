@@ -174,6 +174,7 @@ export function StudySubjectClient({ subject }: { subject: SubjectStudy }) {
       mcqAnswers: payload.mcqAnswers,
       tfAnswers: payload.tfAnswers,
       essayAnswers: payload.essayAnswers,
+      ...(payload.essayImages ? { essayImages: payload.essayImages } : {}),
       essayGrades: payload.essayGrades,
       imperfectIds: payload.imperfectIds,
     };
