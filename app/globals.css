@@ -4948,6 +4948,238 @@ a.btn {
   color: #15803d;
 }
 
+/* Admin MB Bank webhook log panel */
+.thu-ho-webhook-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.thu-ho-webhook-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.thu-ho-webhook-toggle {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 4px;
+  border: 0;
+  background: transparent;
+  color: #17375a;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.thu-ho-webhook-title {
+  font-size: 0.98rem;
+  font-weight: 800;
+}
+
+.thu-ho-webhook-pending-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #fef3c7;
+  border: 1px solid #fcd34d;
+  color: #b45309;
+  font-size: 0.78rem;
+  font-weight: 800;
+  white-space: nowrap;
+}
+
+.thu-ho-webhook-chevron {
+  margin-left: auto;
+  color: #53748e;
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.thu-ho-webhook-refresh {
+  flex: none;
+  min-height: 38px;
+  padding: 0.35rem 0.75rem;
+  font-size: 0.82rem;
+  touch-action: manipulation;
+}
+
+.thu-ho-webhook-body {
+  border-top: 1px solid #e2eef7;
+  padding-top: 10px;
+}
+
+.thu-ho-webhook-empty {
+  margin: 0;
+  padding: 12px 4px;
+  color: #53748e;
+  font-size: 0.9rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.thu-ho-webhook-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 460px;
+  overflow-y: auto;
+}
+
+.thu-ho-webhook-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 11px 13px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1.5px solid #e2eef7;
+}
+
+.thu-ho-webhook-row.is-matched,
+.thu-ho-webhook-row.is-resolved {
+  background: #f5fcf8;
+  border-color: #c7e8d4;
+}
+
+.thu-ho-webhook-row.is-pending {
+  background: #fffbeb;
+  border-color: #fcd34d;
+}
+
+.thu-ho-webhook-row.is-already {
+  background: #f4f9ff;
+  border-color: #cfe3f6;
+}
+
+.thu-ho-webhook-row.is-dismissed {
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  opacity: 0.8;
+}
+
+.thu-ho-webhook-row-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.thu-ho-webhook-time {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #53748e;
+  font-variant-numeric: tabular-nums;
+}
+
+.thu-ho-webhook-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.thu-ho-webhook-status.is-matched,
+.thu-ho-webhook-status.is-resolved {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.thu-ho-webhook-status.is-pending {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.thu-ho-webhook-status.is-already {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+
+.thu-ho-webhook-status.is-dismissed {
+  background: #e2e8f0;
+  color: #475569;
+}
+
+.thu-ho-webhook-amt {
+  margin-left: auto;
+  font-size: 0.96rem;
+  font-variant-numeric: tabular-nums;
+  color: #0f5fa8;
+}
+
+.thu-ho-webhook-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.86rem;
+  color: #1e3a5f;
+  word-break: break-word;
+}
+
+.thu-ho-webhook-meta p {
+  margin: 0;
+  line-height: 1.35;
+}
+
+.thu-ho-webhook-meta span {
+  font-weight: 700;
+  color: #53748e;
+}
+
+.thu-ho-webhook-note {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.82rem;
+}
+
+.thu-ho-webhook-reason {
+  color: #92400e;
+  font-weight: 700;
+}
+
+.thu-ho-webhook-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-top: 4px;
+}
+
+.thu-ho-webhook-select {
+  flex: 1 1 220px;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid #d0e3f2;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #17375a;
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.thu-ho-log-assign-btn,
+.thu-ho-log-dismiss-btn {
+  min-height: 44px;
+  padding: 0.45rem 0.9rem;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+
 @media (max-width: 860px) {
   .thu-ho-lookup-grid {
     grid-template-columns: 1fr;
@@ -5024,5 +5256,21 @@ a.btn {
   .thu-ho-login-card input[type='text'] {
     font-size: 16px;
     min-height: 44px;
+  }
+
+  .thu-ho-webhook-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .thu-ho-webhook-select {
+    width: 100%;
+    font-size: 16px;
+  }
+
+  .thu-ho-log-assign-btn,
+  .thu-ho-log-dismiss-btn {
+    width: 100%;
+    justify-content: center;
   }
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import QRCode from 'qrcode';
 import { SiteNav } from '@/components/site-nav';
@@ -11,6 +11,8 @@ import {
   type ThuHoPayload,
   type ThuHoStudent,
   type ThuHoSummary,
+  type ThuHoWebhookLog,
+  type ThuHoWebhookLogStatus,
 } from '@/lib/thu-ho-data';
 import { generateEMVQRCode } from '@/lib/vietqr';
 
@@ -90,6 +92,47 @@ function formatPaidConfirmation(iso: string | null): string {
   return 'Đã xác nhận đóng';
 }
 
+function formatWebhookTime(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      hour: '2-digit',
+      minute: '2-digit',
+      day: '2-digit',
+      month: '2-digit',
+      hourCycle: 'h23',
+    }).formatToParts(date);
+    const getPart = (type: Intl.DateTimeFormatPartTypes) =>
+      parts.find((p) => p.type === type)?.value ?? '';
+    const hh = getPart('hour');
+    const mm = getPart('minute');
+    const dd = getPart('day');
+    const mo = getPart('month');
+    if (hh && mm && dd && mo) return `${hh}:${mm} ${dd}/${mo}`;
+  } catch {
+    // Fallback below.
+  }
+  return '';
+}
+
+function webhookStatusMeta(status: ThuHoWebhookLogStatus): { label: string; className: string } {
+  switch (status) {
+    case 'matched':
+      return { label: '✓ Tự động', className: 'is-matched' };
+    case 'pending_review':
+      return { label: '⚠ Chờ duyệt', className: 'is-pending' };
+    case 'already_paid':
+      return { label: 'Đã đóng trước đó', className: 'is-already' };
+    case 'resolved':
+      return { label: '✓ Đã duyệt tay', className: 'is-resolved' };
+    case 'dismissed':
+      return { label: 'Đã bỏ qua', className: 'is-dismissed' };
+  }
+}
+
 function formatMonthsShort(months: readonly number[]): string {
   if (months.length === 0) return '';
   if (months.length === 1) return `T${months[0]}`;
@@ -162,6 +205,14 @@ export function ThuHoClient({
   const inFlightRef = useRef<Map<string, QueuedPaymentUpdate>>(new Map());
   const isFlushingRef = useRef(false);
   const lastConfirmedRef = useRef<ThuHoPayload>(initialData);
+
+  // Admin webhook logs state
+  const [webhookLogs, setWebhookLogs] = useState<ThuHoWebhookLog[]>(initialData.webhookLogs ?? []);
+  const [logsOpen, setLogsOpen] = useState(false);
+  const [logsLoading, setLogsLoading] = useState(false);
+  const logsAutoOpenedRef = useRef(false);
+  const [logSelections, setLogSelections] = useState<Record<string, string>>({});
+  const [resolvingLogIds, setResolvingLogIds] = useState<Set<string>>(() => new Set());
 
   // Auth form state
   const [username, setUsername] = useState('');
@@ -254,6 +305,17 @@ export function ThuHoClient({
       ? Math.round((data.summary.paidCount / data.summary.totalStudents) * 100)
       : 0;
 
+  const pendingLogCount = useMemo(
+    () => webhookLogs.filter((log) => log.status === 'pending_review').length,
+    [webhookLogs],
+  );
+
+  const studentsForSelect = useMemo(() => {
+    const unpaid = data.students.filter((s) => !s.paid);
+    const paid = data.students.filter((s) => s.paid);
+    return [...unpaid, ...paid];
+  }, [data.students]);
+
   function handleSelectStudent(student: ThuHoStudent) {
     setSelectedId(student.id);
     if (typeof window !== 'undefined' && window.innerWidth <= 860) {
@@ -299,13 +361,8 @@ export function ThuHoClient({
       setNoteDrafts({});
       showToast('Đã đăng nhập quản trị');
 
-      // Refresh latest state on login
-      const fresh = await fetch('/api/thu-ho', { cache: 'no-store' });
-      if (fresh.ok) {
-        const payload = (await fresh.json()) as ThuHoPayload;
-        lastConfirmedRef.current = payload;
-        setData(mergeWithPending(payload));
-      }
+      // Refresh latest state (including admin webhookLogs) on login
+      await refreshAdminState();
     } catch {
       setLoginError('Lỗi kết nối. Vui lòng thử lại.');
     } finally {
@@ -320,6 +377,10 @@ export function ThuHoClient({
       await fetch('/api/auth/logout', { method: 'POST' });
     } finally {
       setAdminUser(null);
+      setWebhookLogs([]);
+      setLogsOpen(false);
+      logsAutoOpenedRef.current = false;
+      setLogSelections({});
       setAuthBusy(false);
       showToast('Đã đăng xuất');
     }
@@ -332,7 +393,7 @@ export function ThuHoClient({
     setPendingIds(next);
   }
 
-  function mergeWithPending(base: ThuHoPayload): ThuHoPayload {
+  const mergeWithPending = useCallback((base: ThuHoPayload): ThuHoPayload => {
     if (pendingQueueRef.current.size === 0 && inFlightRef.current.size === 0) {
       return base;
     }
@@ -352,6 +413,111 @@ export function ThuHoClient({
       summary: recomputeSummary(students),
       students,
     };
+  }, []);
+
+  const refreshAdminState = useCallback(
+    async (notify = false) => {
+      setLogsLoading(true);
+      try {
+        const fresh = await fetch('/api/thu-ho', { cache: 'no-store' });
+        if (!fresh.ok) return;
+        const payload = (await fresh.json()) as ThuHoPayload;
+        lastConfirmedRef.current = payload;
+        setData(mergeWithPending(payload));
+        const nextLogs = Array.isArray(payload.webhookLogs) ? payload.webhookLogs : [];
+        setWebhookLogs(nextLogs);
+        if (!logsAutoOpenedRef.current && nextLogs.some((l) => l.status === 'pending_review')) {
+          logsAutoOpenedRef.current = true;
+          setLogsOpen(true);
+        }
+        if (notify) showToast('Đã làm mới nhật ký');
+      } catch {
+        if (notify) showToast('Không thể làm mới dữ liệu');
+      } finally {
+        setLogsLoading(false);
+      }
+    },
+    [mergeWithPending],
+  );
+
+  useEffect(() => {
+    if (adminUser && tab === 'admin') {
+      void refreshAdminState(false);
+    }
+  }, [adminUser, tab, refreshAdminState]);
+
+  async function handleResolveLog(log: ThuHoWebhookLog, assign: boolean) {
+    if (resolvingLogIds.has(log.id)) return;
+    const chosenStudentId = assign
+      ? (logSelections[log.id] ?? log.studentId ?? log.candidateIds?.[0] ?? '')
+      : '';
+    if (assign && !chosenStudentId) {
+      showToast('Vui lòng chọn học sinh trước khi gán');
+      return;
+    }
+
+    setResolvingLogIds((prev) => {
+      const next = new Set(prev);
+      next.add(log.id);
+      return next;
+    });
+
+    try {
+      const res = await fetch('/api/thu-ho', {
+        method: 'POST',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(
+          assign
+            ? { action: 'resolveLog', logId: log.id, studentId: chosenStudentId, markPaid: true }
+            : { action: 'resolveLog', logId: log.id, markPaid: false },
+        ),
+      });
+      const json = (await res.json().catch(() => ({}))) as Partial<ThuHoPayload> & {
+        ok?: boolean;
+        error?: string;
+      };
+
+      if (res.status === 401) {
+        setAdminUser(null);
+        setWebhookLogs([]);
+        showToast('Phiên đăng nhập đã hết hạn');
+        return;
+      }
+
+      if (!res.ok || !json.ok || !json.students || !json.summary) {
+        showToast(json.error || 'Không xử lý được mục nhật ký');
+        return;
+      }
+
+      const confirmed: ThuHoPayload = {
+        bank: json.bank ?? lastConfirmedRef.current.bank,
+        feePerMonth: json.feePerMonth ?? lastConfirmedRef.current.feePerMonth,
+        updatedAt: json.updatedAt ?? null,
+        summary: json.summary,
+        students: json.students,
+      };
+      lastConfirmedRef.current = confirmed;
+      setData(mergeWithPending(confirmed));
+      if (Array.isArray(json.webhookLogs)) {
+        setWebhookLogs(json.webhookLogs);
+      }
+      setLogSelections((prev) => {
+        if (!(log.id in prev)) return prev;
+        const copy = { ...prev };
+        delete copy[log.id];
+        return copy;
+      });
+      showToast(assign ? 'Đã gán & đánh dấu đã đóng' : 'Đã bỏ qua giao dịch');
+    } catch {
+      showToast('Lỗi mạng, chưa xử lý được');
+    } finally {
+      setResolvingLogIds((prev) => {
+        const next = new Set(prev);
+        next.delete(log.id);
+        return next;
+      });
+    }
   }
 
   async function flushPaymentQueue() {
@@ -383,6 +549,7 @@ export function ThuHoClient({
             pendingQueueRef.current.clear();
             setData(lastConfirmedRef.current);
             setAdminUser(null);
+            setWebhookLogs([]);
             showToast('Phiên đăng nhập đã hết hạn');
             break;
           }
@@ -404,6 +571,9 @@ export function ThuHoClient({
           };
           lastConfirmedRef.current = confirmed;
           setData(mergeWithPending(confirmed));
+          if (Array.isArray(json.webhookLogs)) {
+            setWebhookLogs(json.webhookLogs);
+          }
 
           setNoteDrafts((prev) => {
             let changed = false;
@@ -866,6 +1036,142 @@ export function ThuHoClient({
                   {data.summary.paidCount}/{data.summary.totalStudents}
                 </strong>
               </div>
+            </div>
+
+            <div className="thu-ho-card thu-ho-webhook-card">
+              <div className="thu-ho-webhook-head">
+                <button
+                  type="button"
+                  className="thu-ho-webhook-toggle"
+                  aria-expanded={logsOpen}
+                  onClick={() => setLogsOpen((prev) => !prev)}
+                >
+                  <span className="thu-ho-webhook-title">
+                    🔔 Nhật ký tự động MB Bank ({webhookLogs.length})
+                  </span>
+                  {pendingLogCount > 0 ? (
+                    <span className="thu-ho-webhook-pending-pill">
+                      {pendingLogCount} chờ duyệt
+                    </span>
+                  ) : null}
+                  <span className="thu-ho-webhook-chevron" aria-hidden="true">
+                    {logsOpen ? '▴' : '▾'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="btn thu-ho-webhook-refresh"
+                  disabled={logsLoading}
+                  onClick={() => void refreshAdminState(true)}
+                >
+                  {logsLoading ? 'Đang tải...' : 'Làm mới'}
+                </button>
+              </div>
+
+              {logsOpen ? (
+                <div className="thu-ho-webhook-body">
+                  {webhookLogs.length === 0 ? (
+                    <p className="thu-ho-webhook-empty">
+                      Chưa có giao dịch tự động nào từ MB Bank.
+                    </p>
+                  ) : (
+                    <ul className="thu-ho-webhook-list">
+                      {webhookLogs.map((log) => {
+                        const meta = webhookStatusMeta(log.status);
+                        const isPending = log.status === 'pending_review';
+                        const isBusy = resolvingLogIds.has(log.id);
+                        const selectedStudentId =
+                          logSelections[log.id] ?? log.studentId ?? log.candidateIds?.[0] ?? '';
+                        const noteText =
+                          log.displayNote || log.cleanNote || log.rawNote || 'Không có nội dung';
+                        return (
+                          <li
+                            key={log.id}
+                            className={`thu-ho-webhook-row ${meta.className}`}
+                          >
+                            <div className="thu-ho-webhook-row-top">
+                              <span className="thu-ho-webhook-time">
+                                {formatWebhookTime(log.txAt) || log.txTimeRaw || '—'}
+                              </span>
+                              <span className={`thu-ho-webhook-status ${meta.className}`}>
+                                {meta.label}
+                              </span>
+                              <strong className="thu-ho-webhook-amt">
+                                +{formatVnd(log.amount)}đ
+                              </strong>
+                            </div>
+
+                            <div className="thu-ho-webhook-meta">
+                              {log.sender ? (
+                                <p className="thu-ho-webhook-sender">
+                                  <span>Từ:</span> {log.sender}
+                                </p>
+                              ) : null}
+                              <p className="thu-ho-webhook-note">
+                                <span>ND:</span> {noteText}
+                              </p>
+                              {log.studentName && !isPending ? (
+                                <p className="thu-ho-webhook-match">
+                                  <span>Học sinh:</span> <strong>{log.studentName}</strong>
+                                  {log.reason && log.status === 'already_paid'
+                                    ? ` — ${log.reason}`
+                                    : ''}
+                                </p>
+                              ) : log.reason ? (
+                                <p className="thu-ho-webhook-reason">
+                                  {log.reason}
+                                  {log.studentName && isPending ? ` (${log.studentName})` : ''}
+                                </p>
+                              ) : null}
+                            </div>
+
+                            {isPending ? (
+                              <div className="thu-ho-webhook-actions">
+                                <select
+                                  className="thu-ho-webhook-select"
+                                  value={selectedStudentId}
+                                  disabled={isBusy}
+                                  aria-label="Chọn học sinh để gán giao dịch"
+                                  onChange={(e) =>
+                                    setLogSelections((prev) => ({
+                                      ...prev,
+                                      [log.id]: e.target.value,
+                                    }))
+                                  }
+                                >
+                                  <option value="">— Chọn học sinh —</option>
+                                  {studentsForSelect.map((s) => (
+                                    <option key={s.id} value={s.id}>
+                                      #{s.stt} {s.name} — {formatVnd(s.amount)}đ
+                                      {s.paid ? ' (Đã đóng)' : ''}
+                                    </option>
+                                  ))}
+                                </select>
+                                <button
+                                  type="button"
+                                  className="btn btn-primary thu-ho-log-assign-btn"
+                                  disabled={isBusy || !selectedStudentId}
+                                  onClick={() => void handleResolveLog(log, true)}
+                                >
+                                  {isBusy ? 'Đang xử lý...' : 'Gán & đánh dấu đã đóng'}
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn thu-ho-log-dismiss-btn"
+                                  disabled={isBusy}
+                                  onClick={() => void handleResolveLog(log, false)}
+                                >
+                                  Bỏ qua
+                                </button>
+                              </div>
+                            ) : null}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                </div>
+              ) : null}
             </div>
 
             <div className="thu-ho-card thu-ho-admin-panel">

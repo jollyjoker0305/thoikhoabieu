@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
-import { THU_HO_STUDENT_MAP, buildThuHoPayload } from '@/lib/thu-ho-data';
-import { loadThuHoState, updateThuHoState } from '@/lib/thu-ho-store';
+import { THU_HO_STUDENT_MAP, buildThuHoPayload, formatVnd } from '@/lib/thu-ho-data';
+import { loadThuHoState, updateThuHoState, updateThuHoStateIfChanged } from '@/lib/thu-ho-store';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -32,10 +32,12 @@ function parseUpdate(item: unknown): PaymentUpdateInput | null {
 }
 
 export async function GET() {
-  const doc = await loadThuHoState();
-  return NextResponse.json(buildThuHoPayload(doc), {
-    headers: NO_CACHE_HEADERS,
-  });
+  const [doc, user] = await Promise.all([loadThuHoState(), getSessionUser()]);
+  const payload = buildThuHoPayload(doc);
+  return NextResponse.json(
+    user ? { ...payload, webhookLogs: doc.webhookLogs ?? [] } : payload,
+    { headers: NO_CACHE_HEADERS },
+  );
 }
 
 export async function POST(request: Request) {
@@ -61,6 +63,91 @@ export async function POST(request: Request) {
   }
 
   const record = body as Record<string, unknown>;
+
+  if (record.action === 'resolveLog') {
+    const logId = typeof record.logId === 'string' ? record.logId.trim() : '';
+    if (!logId || logId.length > 64) {
+      return NextResponse.json({ error: 'Thiếu mã nhật ký hợp lệ.' }, { status: 400 });
+    }
+    const rawStudentId = typeof record.studentId === 'string' ? record.studentId.trim() : '';
+    if (rawStudentId && !THU_HO_STUDENT_MAP.has(rawStudentId)) {
+      return NextResponse.json({ error: 'Học sinh không hợp lệ.' }, { status: 400 });
+    }
+    if (record.markPaid !== undefined && typeof record.markPaid !== 'boolean') {
+      return NextResponse.json({ error: 'Trạng thái không hợp lệ.' }, { status: 400 });
+    }
+    const markPaid = record.markPaid ?? Boolean(rawStudentId);
+
+    try {
+      const { doc, result, storage } = await updateThuHoStateIfChanged<{ found: boolean }>((current) => {
+        const logs = current.webhookLogs ?? [];
+        const index = logs.findIndex((item) => item.id === logId);
+        if (index === -1) {
+          return { doc: null, result: { found: false } };
+        }
+        const now = new Date().toISOString();
+        const target = logs[index];
+        const student = rawStudentId ? THU_HO_STUDENT_MAP.get(rawStudentId) : undefined;
+
+        if (student) {
+          if (markPaid) {
+            const prev = current.payments[student.id];
+            const prevNote = prev?.note?.trim() ?? '';
+            const nextNote = prevNote
+              ? prevNote.includes('Auto MB')
+                ? prevNote
+                : `${prevNote} | Auto MB`.slice(0, 200)
+              : `Auto MB +${formatVnd(target.amount)}đ`.slice(0, 200);
+            current.payments[student.id] = {
+              paid: true,
+              paidAt: prev?.paid && prev.paidAt ? prev.paidAt : target.txAt || now,
+              note: nextNote,
+            };
+          }
+          logs[index] = {
+            ...target,
+            status: 'resolved',
+            studentId: student.id,
+            studentName: student.name,
+            resolvedAt: now,
+            resolvedBy: user,
+          };
+        } else {
+          logs[index] = {
+            ...target,
+            status: 'dismissed',
+            resolvedAt: now,
+            resolvedBy: user,
+          };
+        }
+
+        current.webhookLogs = logs;
+        current.updatedAt = now;
+        return { doc: current, result: { found: true } };
+      });
+
+      if (!result.found) {
+        return NextResponse.json(
+          { error: 'Không tìm thấy mục nhật ký.' },
+          { status: 404, headers: NO_CACHE_HEADERS },
+        );
+      }
+
+      return NextResponse.json(
+        {
+          ok: true,
+          storage,
+          ...buildThuHoPayload(doc),
+          webhookLogs: doc.webhookLogs ?? [],
+        },
+        { headers: NO_CACHE_HEADERS },
+      );
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Không lưu được dữ liệu.';
+      return NextResponse.json({ error: message }, { status: 500, headers: NO_CACHE_HEADERS });
+    }
+  }
+
   const updates: PaymentUpdateInput[] = [];
 
   if (Array.isArray(record.updates)) {
@@ -108,6 +195,7 @@ export async function POST(request: Request) {
         ok: true,
         storage,
         ...buildThuHoPayload(doc),
+        webhookLogs: doc.webhookLogs ?? [],
       },
       { headers: NO_CACHE_HEADERS },
     );

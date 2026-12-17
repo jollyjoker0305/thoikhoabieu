@@ -6,7 +6,21 @@ import {
   defaultThuHoDoc,
   type ThuHoDoc,
   type ThuHoPaymentRecord,
+  type ThuHoWebhookLog,
+  type ThuHoWebhookLogStatus,
 } from './thu-ho-data';
+import { stripBalance } from './thu-ho-webhook';
+
+export const MAX_WEBHOOK_LOGS = 60;
+export const MAX_PROCESSED_TX_IDS = 300;
+
+const VALID_LOG_STATUSES: ReadonlySet<string> = new Set<ThuHoWebhookLogStatus>([
+  'matched',
+  'pending_review',
+  'already_paid',
+  'resolved',
+  'dismissed',
+]);
 
 const FILE = path.join(process.cwd(), 'data', 'thu-ho.json');
 export const BLOB_PREFIX = 'thu-ho/state-';
@@ -67,6 +81,13 @@ function parseUpdatedAtMs(value: string | null | undefined): number {
   return Number.isFinite(ms) && ms > 0 ? ms : 0;
 }
 
+function cloneWebhookLog(log: ThuHoWebhookLog): ThuHoWebhookLog {
+  return {
+    ...log,
+    ...(log.candidateIds ? { candidateIds: [...log.candidateIds] } : {}),
+  };
+}
+
 function cloneThuHoDoc(doc: ThuHoDoc): ThuHoDoc {
   const payments: Record<string, ThuHoPaymentRecord> = {};
   for (const [studentId, rec] of Object.entries(doc.payments)) {
@@ -80,6 +101,12 @@ function cloneThuHoDoc(doc: ThuHoDoc): ThuHoDoc {
     version: 1,
     updatedAt: doc.updatedAt,
     payments,
+    ...(doc.webhookLogs && doc.webhookLogs.length > 0
+      ? { webhookLogs: doc.webhookLogs.slice(0, MAX_WEBHOOK_LOGS).map(cloneWebhookLog) }
+      : {}),
+    ...(doc.processedTxIds && doc.processedTxIds.length > 0
+      ? { processedTxIds: doc.processedTxIds.slice(0, MAX_PROCESSED_TX_IDS) }
+      : {}),
   };
 }
 
@@ -128,10 +155,92 @@ export function parseThuHoDoc(raw: unknown): ThuHoDoc | null {
     }
   }
 
+  const webhookLogs: ThuHoWebhookLog[] = [];
+  if (Array.isArray(obj.webhookLogs)) {
+    for (const item of obj.webhookLogs) {
+      if (webhookLogs.length >= MAX_WEBHOOK_LOGS) break;
+      if (!item || typeof item !== 'object' || Array.isArray(item)) continue;
+      const entry = item as Record<string, unknown>;
+      const id = typeof entry.id === 'string' ? entry.id.trim().slice(0, 64) : '';
+      const txId = typeof entry.txId === 'string' ? entry.txId.trim().slice(0, 64) : '';
+      const receivedAt = typeof entry.receivedAt === 'string' ? entry.receivedAt.trim().slice(0, 64) : '';
+      const txAt = typeof entry.txAt === 'string' ? entry.txAt.trim().slice(0, 64) : '';
+      const status = typeof entry.status === 'string' ? entry.status : '';
+      const amount = typeof entry.amount === 'number' && Number.isFinite(entry.amount) ? Math.round(entry.amount) : NaN;
+      if (!id || !txId || !receivedAt || !txAt || !VALID_LOG_STATUSES.has(status) || !(amount > 0)) {
+        continue;
+      }
+      const tier = entry.tier === 1 || entry.tier === 2 || entry.tier === 3 ? entry.tier : undefined;
+      const studentId =
+        typeof entry.studentId === 'string' && entry.studentId.trim()
+          ? entry.studentId.trim().slice(0, 80)
+          : undefined;
+      const studentName =
+        typeof entry.studentName === 'string' && entry.studentName.trim()
+          ? entry.studentName.trim().slice(0, 120)
+          : undefined;
+      const candidateIds = Array.isArray(entry.candidateIds)
+        ? entry.candidateIds
+            .filter((cid): cid is string => typeof cid === 'string' && cid.trim().length > 0)
+            .map((cid) => cid.trim().slice(0, 80))
+            .slice(0, 10)
+        : undefined;
+      const displayNote =
+        typeof entry.displayNote === 'string' ? stripBalance(entry.displayNote).slice(0, 200) : undefined;
+      const reason =
+        typeof entry.reason === 'string' ? stripBalance(entry.reason).slice(0, 240) : undefined;
+      const resolvedAt =
+        typeof entry.resolvedAt === 'string' && entry.resolvedAt.trim()
+          ? entry.resolvedAt.trim().slice(0, 64)
+          : undefined;
+      const resolvedBy =
+        typeof entry.resolvedBy === 'string' && entry.resolvedBy.trim()
+          ? entry.resolvedBy.trim().slice(0, 64)
+          : undefined;
+
+      webhookLogs.push({
+        id,
+        txId,
+        receivedAt,
+        txAt,
+        txTimeRaw: typeof entry.txTimeRaw === 'string' ? entry.txTimeRaw.trim().slice(0, 40) : '',
+        account: typeof entry.account === 'string' ? entry.account.trim().slice(0, 32) : '',
+        amount,
+        sender: typeof entry.sender === 'string' ? stripBalance(entry.sender).slice(0, 160) : '',
+        rawNote: typeof entry.rawNote === 'string' ? stripBalance(entry.rawNote).slice(0, 300) : '',
+        cleanNote: typeof entry.cleanNote === 'string' ? stripBalance(entry.cleanNote).slice(0, 300) : '',
+        ...(displayNote !== undefined ? { displayNote } : {}),
+        status: status as ThuHoWebhookLogStatus,
+        ...(tier !== undefined ? { tier } : {}),
+        ...(studentId ? { studentId } : {}),
+        ...(studentName ? { studentName } : {}),
+        ...(candidateIds && candidateIds.length > 0 ? { candidateIds } : {}),
+        ...(reason ? { reason } : {}),
+        ...(resolvedAt ? { resolvedAt } : {}),
+        ...(resolvedBy ? { resolvedBy } : {}),
+      });
+    }
+  }
+
+  const processedTxIds: string[] = [];
+  if (Array.isArray(obj.processedTxIds)) {
+    const seen = new Set<string>();
+    for (const item of obj.processedTxIds) {
+      if (processedTxIds.length >= MAX_PROCESSED_TX_IDS) break;
+      if (typeof item !== 'string') continue;
+      const cleanId = item.trim().slice(0, 64);
+      if (!cleanId || seen.has(cleanId)) continue;
+      seen.add(cleanId);
+      processedTxIds.push(cleanId);
+    }
+  }
+
   return {
     version: 1,
     updatedAt,
     payments,
+    ...(webhookLogs.length > 0 ? { webhookLogs } : {}),
+    ...(processedTxIds.length > 0 ? { processedTxIds } : {}),
   };
 }
 
@@ -358,5 +467,21 @@ export async function updateThuHoState(
     const current = await loadThuHoStateUnlocked();
     const next = await mutator(current);
     return saveThuHoStateUnlocked(next);
+  });
+}
+
+export async function updateThuHoStateIfChanged<R>(
+  mutator: (
+    current: ThuHoDoc,
+  ) => { doc: ThuHoDoc | null; result: R } | Promise<{ doc: ThuHoDoc | null; result: R }>,
+): Promise<{ doc: ThuHoDoc; result: R; changed: boolean; storage?: 'blob' | 'file' }> {
+  return withWriteLock(async () => {
+    const current = await loadThuHoStateUnlocked();
+    const outcome = await mutator(current);
+    if (!outcome.doc) {
+      return { doc: current, result: outcome.result, changed: false };
+    }
+    const saved = await saveThuHoStateUnlocked(outcome.doc);
+    return { doc: saved.doc, result: outcome.result, changed: true, storage: saved.storage };
   });
 }

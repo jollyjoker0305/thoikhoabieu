@@ -21,10 +21,41 @@ export interface ThuHoPaymentRecord {
   note: string;
 }
 
+export type ThuHoWebhookLogStatus =
+  | 'matched'
+  | 'pending_review'
+  | 'already_paid'
+  | 'resolved'
+  | 'dismissed';
+
+export interface ThuHoWebhookLog {
+  id: string;
+  txId: string;
+  receivedAt: string;
+  txAt: string;
+  txTimeRaw: string;
+  account: string;
+  amount: number;
+  sender: string;
+  rawNote: string;
+  cleanNote: string;
+  displayNote?: string;
+  status: ThuHoWebhookLogStatus;
+  tier?: 1 | 2 | 3;
+  studentId?: string;
+  studentName?: string;
+  candidateIds?: string[];
+  reason?: string;
+  resolvedAt?: string;
+  resolvedBy?: string;
+}
+
 export interface ThuHoDoc {
   version: 1;
   updatedAt: string | null;
   payments: Record<string, ThuHoPaymentRecord>;
+  webhookLogs?: ThuHoWebhookLog[];
+  processedTxIds?: string[];
 }
 
 export interface ThuHoStudent extends ThuHoStudentDef {
@@ -49,6 +80,7 @@ export interface ThuHoPayload {
   updatedAt: string | null;
   summary: ThuHoSummary;
   students: ThuHoStudent[];
+  webhookLogs?: ThuHoWebhookLog[];
 }
 
 const SHEET_T9 = [
