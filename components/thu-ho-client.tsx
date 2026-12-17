@@ -1,0 +1,823 @@
+'use client';
+
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { FormEvent } from 'react';
+import QRCode from 'qrcode';
+import { SiteNav } from '@/components/site-nav';
+import {
+  THU_HO_MONTHS,
+  formatVnd,
+  normalizeSearch,
+  type ThuHoPayload,
+  type ThuHoStudent,
+} from '@/lib/thu-ho-data';
+import { generateEMVQRCode } from '@/lib/vietqr';
+
+type TabId = 'lookup' | 'admin';
+type FilterId = 'all' | 'unpaid' | 'paid';
+
+function formatPaidDate(iso: string | null): string {
+  if (!iso) return '';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return '';
+  return date.toLocaleDateString('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+  });
+}
+
+function formatMonthsShort(months: readonly number[]): string {
+  if (months.length === 0) return '';
+  if (months.length === 1) return `T${months[0]}`;
+  const isContiguous = months.every((m, idx) => idx === 0 || m === months[idx - 1] + 1);
+  if (isContiguous && months.length >= 3) {
+    return `T${months[0]}–T${months[months.length - 1]}`;
+  }
+  return months.map((m) => `T${m}`).join(', ');
+}
+
+function qrDownloadFilename(student: ThuHoStudent): string {
+  const base = student.transferContent
+    .replace(/\s+ToanTA$/i, '')
+    .trim()
+    .replace(/\s+/g, '-');
+  return `QR-${base}.png`;
+}
+
+async function copyText(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // Fallback below.
+  }
+  try {
+    const textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(textarea);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
+export function ThuHoClient({
+  initialData,
+  initialUser,
+}: {
+  initialData: ThuHoPayload;
+  initialUser: string | null;
+}) {
+  const [data, setData] = useState<ThuHoPayload>(initialData);
+  const [tab, setTab] = useState<TabId>('lookup');
+  const [adminUser, setAdminUser] = useState<string | null>(initialUser);
+
+  // Lookup state
+  const [query, setQuery] = useState('');
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [qrDataUrl, setQrDataUrl] = useState<string>('');
+  const [qrError, setQrError] = useState<string>('');
+  const [copiedKey, setCopiedKey] = useState<string>('');
+  const qrCardRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+
+  // Admin state
+  const [adminQuery, setAdminQuery] = useState('');
+  const [filter, setFilter] = useState<FilterId>('all');
+  const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
+  const [savingId, setSavingId] = useState<string | null>(null);
+
+  // Auth form state
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [loginError, setLoginError] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+
+  // Toast
+  const [toast, setToast] = useState('');
+  const toastTimerRef = useRef<number | null>(null);
+
+  function showToast(message: string) {
+    setToast(message);
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setToast(''), 2400);
+  }
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  const selectedStudent = useMemo(
+    () => (selectedId ? data.students.find((s) => s.id === selectedId) ?? null : null),
+    [data.students, selectedId],
+  );
+
+  // Generate QR client-side whenever selected student changes
+  useEffect(() => {
+    let cancelled = false;
+    if (!selectedStudent) {
+      setQrDataUrl('');
+      setQrError('');
+      return;
+    }
+
+    setQrError('');
+    try {
+      const emvString = generateEMVQRCode(
+        data.bank.code,
+        data.bank.account,
+        selectedStudent.amount,
+        selectedStudent.transferContent,
+      );
+      QRCode.toDataURL(emvString, {
+        width: 320,
+        margin: 2,
+        errorCorrectionLevel: 'M',
+      })
+        .then((url) => {
+          if (!cancelled) setQrDataUrl(url);
+        })
+        .catch(() => {
+          if (!cancelled) setQrError('Không tạo được mã QR. Vui lòng thử lại.');
+        });
+    } catch {
+      setQrError('Không tạo được mã QR.');
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [data.bank.account, data.bank.code, selectedStudent]);
+
+  const filteredLookup = useMemo(() => {
+    const norm = normalizeSearch(query);
+    if (!norm) return data.students;
+    return data.students.filter(
+      (s) => normalizeSearch(s.name).includes(norm) || String(s.stt) === norm,
+    );
+  }, [data.students, query]);
+
+  const filteredAdmin = useMemo(() => {
+    const norm = normalizeSearch(adminQuery);
+    return data.students.filter((s) => {
+      if (filter === 'paid' && !s.paid) return false;
+      if (filter === 'unpaid' && s.paid) return false;
+      if (!norm) return true;
+      return (
+        normalizeSearch(s.name).includes(norm) ||
+        normalizeSearch(s.note).includes(norm) ||
+        String(s.stt) === norm
+      );
+    });
+  }, [adminQuery, data.students, filter]);
+
+  const progressPct =
+    data.summary.totalStudents > 0
+      ? Math.round((data.summary.paidCount / data.summary.totalStudents) * 100)
+      : 0;
+
+  function handleSelectStudent(student: ThuHoStudent) {
+    setSelectedId(student.id);
+    if (typeof window !== 'undefined' && window.innerWidth <= 860) {
+      window.setTimeout(() => {
+        qrCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    }
+  }
+
+  async function handleCopy(key: string, value: string, label: string) {
+    const ok = await copyText(value);
+    if (ok) {
+      setCopiedKey(key);
+      window.setTimeout(() => {
+        setCopiedKey((prev) => (prev === key ? '' : prev));
+      }, 1800);
+      showToast(`Đã chép ${label}`);
+    } else {
+      showToast('Không sao chép được, vui lòng chép thủ công');
+    }
+  }
+
+  async function handleLogin(event: FormEvent) {
+    event.preventDefault();
+    if (authBusy) return;
+    setAuthBusy(true);
+    setLoginError('');
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+      const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+      if (!res.ok || !json.ok) {
+        setLoginError(json.error || 'Sai tên đăng nhập hoặc mật khẩu');
+        return;
+      }
+      const meRes = await fetch('/api/auth/me', { cache: 'no-store' });
+      const meJson = (await meRes.json().catch(() => ({}))) as { ok?: boolean; user?: string };
+      setAdminUser(meJson.user || username || 'ad');
+      setPassword('');
+      setNoteDrafts({});
+      showToast('Đã đăng nhập quản trị');
+
+      // Refresh latest state on login
+      const fresh = await fetch('/api/thu-ho', { cache: 'no-store' });
+      if (fresh.ok) {
+        setData((await fresh.json()) as ThuHoPayload);
+      }
+    } catch {
+      setLoginError('Lỗi kết nối. Vui lòng thử lại.');
+    } finally {
+      setAuthBusy(false);
+    }
+  }
+
+  async function handleLogout() {
+    if (authBusy) return;
+    setAuthBusy(true);
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' });
+    } finally {
+      setAdminUser(null);
+      setAuthBusy(false);
+      showToast('Đã đăng xuất');
+    }
+  }
+
+  async function updatePayment(student: ThuHoStudent, nextPaid: boolean, noteOverride?: string) {
+    if (savingId) return;
+    setSavingId(student.id);
+    const noteToSend =
+      noteOverride !== undefined
+        ? noteOverride
+        : noteDrafts[student.id] !== undefined
+          ? noteDrafts[student.id]
+          : student.note;
+
+    try {
+      const res = await fetch('/api/thu-ho', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          studentId: student.id,
+          paid: nextPaid,
+          note: noteToSend,
+        }),
+      });
+      const json = (await res.json().catch(() => ({}))) as Partial<ThuHoPayload> & {
+        ok?: boolean;
+        error?: string;
+      };
+      if (res.status === 401) {
+        setAdminUser(null);
+        showToast('Phiên đăng nhập đã hết hạn');
+        return;
+      }
+      if (!res.ok || !json.ok || !json.students || !json.summary) {
+        showToast(json.error || 'Không lưu được thay đổi');
+        return;
+      }
+      setData({
+        bank: json.bank ?? data.bank,
+        feePerMonth: json.feePerMonth ?? data.feePerMonth,
+        updatedAt: json.updatedAt ?? null,
+        summary: json.summary,
+        students: json.students,
+      });
+      setNoteDrafts((prev) => {
+        if (!(student.id in prev)) return prev;
+        const copy = { ...prev };
+        delete copy[student.id];
+        return copy;
+      });
+      showToast(
+        nextPaid !== student.paid
+          ? nextPaid
+            ? `Đã đánh dấu: ${student.name}`
+            : `Đã bỏ đánh dấu: ${student.name}`
+          : `Đã lưu ghi chú: ${student.name}`,
+      );
+    } catch {
+      showToast('Lỗi mạng, chưa lưu được');
+    } finally {
+      setSavingId(null);
+    }
+  }
+
+  return (
+    <div className="page scene-page">
+      <header className="app-bar">
+        <SiteNav current="thu-ho" />
+        <div className="bar-actions">
+          {adminUser ? (
+            <button
+              type="button"
+              className="btn site-nav-link"
+              onClick={handleLogout}
+              disabled={authBusy}
+            >
+              Đăng xuất ({adminUser})
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn site-nav-link"
+              onClick={() => setTab('admin')}
+            >
+              Quản trị
+            </button>
+          )}
+        </div>
+      </header>
+
+      <main className="scene thu-ho-main">
+        <section className="thu-ho-hero">
+          <div className="thu-ho-hero-top">
+            <div>
+              <h1>Thu hộ Toán Tiếng Anh</h1>
+              <p className="thu-ho-sub">
+                Lớp 6A01 • HK I (T9–T12) • {formatVnd(data.feePerMonth)}đ / tháng
+              </p>
+            </div>
+            <div className="thu-ho-progress-pill" aria-live="polite">
+              <span>
+                Đã đóng <strong>{data.summary.paidCount}</strong> / {data.summary.totalStudents} học sinh
+              </span>
+              <div className="thu-ho-progress-track" aria-hidden="true">
+                <div className="thu-ho-progress-fill" style={{ width: `${progressPct}%` }} />
+              </div>
+            </div>
+          </div>
+
+          <div className="thu-ho-tabs" role="tablist" aria-label="Chế độ Thu hộ">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'lookup'}
+              className={tab === 'lookup' ? 'btn btn-primary thu-ho-tab' : 'btn thu-ho-tab'}
+              onClick={() => setTab('lookup')}
+            >
+              Tra cứu &amp; Mã QR
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={tab === 'admin'}
+              className={tab === 'admin' ? 'btn btn-primary thu-ho-tab' : 'btn thu-ho-tab'}
+              onClick={() => setTab('admin')}
+            >
+              Quản trị
+            </button>
+          </div>
+        </section>
+
+        {tab === 'lookup' ? (
+          <div className="thu-ho-lookup-grid">
+            <section className="thu-ho-card thu-ho-list-panel" aria-label="Danh sách học sinh">
+              <div className="thu-ho-search-wrap">
+                <input
+                  ref={searchInputRef}
+                  type="search"
+                  className="thu-ho-search"
+                  placeholder="Tìm tên học sinh (không cần dấu)..."
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  aria-label="Tìm tên học sinh"
+                />
+                {query ? (
+                  <button
+                    type="button"
+                    className="thu-ho-search-clear"
+                    onClick={() => {
+                      setQuery('');
+                      searchInputRef.current?.focus();
+                    }}
+                    aria-label="Xóa tìm kiếm"
+                  >
+                    ×
+                  </button>
+                ) : null}
+              </div>
+
+              <div className="thu-ho-list-meta">
+                <span>
+                  Hiển thị {filteredLookup.length} / {data.summary.totalStudents} học sinh
+                </span>
+                <span>Chạm tên để xem mã QR</span>
+              </div>
+
+              <ul className="thu-ho-student-list">
+                {filteredLookup.length === 0 ? (
+                  <li className="thu-ho-empty">Không tìm thấy học sinh phù hợp.</li>
+                ) : (
+                  filteredLookup.map((student) => {
+                    const active = student.id === selectedId;
+                    return (
+                      <li key={student.id}>
+                        <button
+                          type="button"
+                          className={`thu-ho-student-btn${active ? ' is-active' : ''}${student.paid ? ' is-paid' : ''}`}
+                          onClick={() => handleSelectStudent(student)}
+                          aria-pressed={active}
+                        >
+                          <span className="thu-ho-stt">{student.stt}</span>
+                          <span className="thu-ho-student-info">
+                            <strong>{student.name}</strong>
+                            <small>
+                              {student.monthCount} tháng ({formatMonthsShort(student.months)}) •{' '}
+                              {formatVnd(student.amount)}đ
+                            </small>
+                          </span>
+                          <span
+                            className={`thu-ho-badge${student.paid ? ' is-paid' : ' is-unpaid'}`}
+                          >
+                            {student.paid ? '✓ Đã đóng' : 'Chưa đóng'}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })
+                )}
+              </ul>
+            </section>
+
+            <section
+              ref={qrCardRef}
+              className="thu-ho-card thu-ho-qr-panel"
+              aria-label="Thông tin chuyển khoản VietQR"
+            >
+              {!selectedStudent ? (
+                <div className="thu-ho-placeholder">
+                  <div className="thu-ho-placeholder-icon" aria-hidden="true">
+                    QR
+                  </div>
+                  <h2>Chọn tên học sinh</h2>
+                  <p>
+                    Tìm và chạm vào tên học sinh ở danh sách để xem số tháng học, số tiền cần đóng
+                    và mã <strong>VietQR</strong> điền sẵn nội dung chuyển khoản.
+                  </p>
+                </div>
+              ) : (
+                <div className="thu-ho-qr-content">
+                  <div className="thu-ho-qr-head">
+                    <div>
+                      <span className="thu-ho-qr-stt">STT #{selectedStudent.stt}</span>
+                      <h2>{selectedStudent.name}</h2>
+                    </div>
+                    <span
+                      className={`thu-ho-badge thu-ho-badge-lg${selectedStudent.paid ? ' is-paid' : ' is-unpaid'}`}
+                    >
+                      {selectedStudent.paid
+                        ? `✓ Đã đóng${selectedStudent.paidAt ? ` • ${formatPaidDate(selectedStudent.paidAt)}` : ''}`
+                        : 'Chưa đóng'}
+                    </span>
+                  </div>
+
+                  {selectedStudent.paid ? (
+                    <div className="thu-ho-paid-banner">
+                      Cảm ơn phụ huynh! Khoản thu hộ Toán Tiếng Anh của bé đã được xác nhận.
+                      {selectedStudent.note ? ` (${selectedStudent.note})` : ''}
+                    </div>
+                  ) : null}
+
+                  <div className="thu-ho-fee-box">
+                    <div className="thu-ho-months" aria-label="Các tháng theo học">
+                      {THU_HO_MONTHS.map((m) => {
+                        const active = selectedStudent.months.includes(m);
+                        return (
+                          <span
+                            key={m}
+                            className={`thu-ho-month-chip${active ? ' is-on' : ''}`}
+                          >
+                            T{m}
+                          </span>
+                        );
+                      })}
+                    </div>
+                    <p className="thu-ho-formula">
+                      {selectedStudent.monthCount} tháng × {formatVnd(data.feePerMonth)}đ ={' '}
+                      <strong>{formatVnd(selectedStudent.amount)}đ</strong>
+                    </p>
+                  </div>
+
+                  <div className="thu-ho-qr-frame">
+                    {qrError ? (
+                      <p className="thu-ho-qr-error">{qrError}</p>
+                    ) : qrDataUrl ? (
+                      <img
+                        src={qrDataUrl}
+                        alt={`Mã VietQR chuyển khoản cho ${selectedStudent.name}`}
+                        width={260}
+                        height={260}
+                        className="thu-ho-qr-img"
+                      />
+                    ) : (
+                      <div className="thu-ho-qr-loading">Đang tạo mã QR...</div>
+                    )}
+                    <span className="thu-ho-qr-caption">
+                      Quét bằng mọi ứng dụng ngân hàng (VietQR / NAPAS 247)
+                    </span>
+                  </div>
+
+                  <dl className="thu-ho-details">
+                    <div className="thu-ho-detail-row">
+                      <div>
+                        <dt>Ngân hàng</dt>
+                        <dd>
+                          {data.bank.shortName} ({data.bank.code})
+                        </dd>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn thu-ho-copy-btn"
+                        onClick={() => handleCopy('bank', data.bank.shortName, 'tên ngân hàng')}
+                      >
+                        {copiedKey === 'bank' ? 'Đã chép!' : 'Sao chép'}
+                      </button>
+                    </div>
+
+                    <div className="thu-ho-detail-row">
+                      <div>
+                        <dt>Số tài khoản</dt>
+                        <dd className="thu-ho-mono">{data.bank.account}</dd>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn thu-ho-copy-btn"
+                        onClick={() => handleCopy('acc', data.bank.account, 'số tài khoản')}
+                      >
+                        {copiedKey === 'acc' ? 'Đã chép!' : 'Sao chép'}
+                      </button>
+                    </div>
+
+                    <div className="thu-ho-detail-row">
+                      <div>
+                        <dt>Số tiền</dt>
+                        <dd className="thu-ho-amount">{formatVnd(selectedStudent.amount)} đ</dd>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn thu-ho-copy-btn"
+                        onClick={() =>
+                          handleCopy('amt', String(selectedStudent.amount), 'số tiền')
+                        }
+                      >
+                        {copiedKey === 'amt' ? 'Đã chép!' : 'Sao chép'}
+                      </button>
+                    </div>
+
+                    <div className="thu-ho-detail-row">
+                      <div>
+                        <dt>Nội dung CK</dt>
+                        <dd className="thu-ho-mono">{selectedStudent.transferContent}</dd>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn thu-ho-copy-btn"
+                        onClick={() =>
+                          handleCopy('des', selectedStudent.transferContent, 'nội dung CK')
+                        }
+                      >
+                        {copiedKey === 'des' ? 'Đã chép!' : 'Sao chép'}
+                      </button>
+                    </div>
+                  </dl>
+
+                  <div className="thu-ho-qr-actions">
+                    {qrDataUrl ? (
+                      <a
+                        href={qrDataUrl}
+                        download={qrDownloadFilename(selectedStudent)}
+                        className="btn btn-primary thu-ho-download-btn"
+                      >
+                        Tải mã QR (PNG)
+                      </a>
+                    ) : null}
+                    <button
+                      type="button"
+                      className="btn thu-ho-back-list-btn"
+                      onClick={() => {
+                        searchInputRef.current?.scrollIntoView({
+                          behavior: 'smooth',
+                          block: 'center',
+                        });
+                      }}
+                    >
+                      Chọn học sinh khác
+                    </button>
+                  </div>
+                </div>
+              )}
+            </section>
+          </div>
+        ) : !adminUser ? (
+          <section className="thu-ho-card thu-ho-login-card" aria-label="Đăng nhập quản trị">
+            <h2>Đăng nhập quản trị</h2>
+            <p>Sử dụng tài khoản quản trị lớp 6A01 để đánh dấu học sinh đã đóng tiền.</p>
+            <form onSubmit={handleLogin}>
+              {loginError ? <p className="thu-ho-error">{loginError}</p> : null}
+              <label className="field">
+                Tài khoản
+                <input
+                  type="text"
+                  autoComplete="username"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  required
+                />
+              </label>
+              <label className="field">
+                Mật khẩu
+                <input
+                  type="password"
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                />
+              </label>
+              <button
+                type="submit"
+                className="btn btn-primary thu-ho-login-submit"
+                disabled={authBusy}
+              >
+                {authBusy ? 'Đang đăng nhập...' : 'Đăng nhập'}
+              </button>
+            </form>
+          </section>
+        ) : (
+          <section className="thu-ho-admin" aria-label="Quản trị thu hộ">
+            <div className="thu-ho-stats">
+              <div className="thu-ho-stat">
+                <span>Tổng phải thu</span>
+                <strong>{formatVnd(data.summary.totalAmount)}đ</strong>
+              </div>
+              <div className="thu-ho-stat is-paid">
+                <span>Đã thu</span>
+                <strong>{formatVnd(data.summary.paidAmount)}đ</strong>
+              </div>
+              <div className="thu-ho-stat is-unpaid">
+                <span>Còn lại</span>
+                <strong>{formatVnd(data.summary.unpaidAmount)}đ</strong>
+              </div>
+              <div className="thu-ho-stat">
+                <span>Đã đóng</span>
+                <strong>
+                  {data.summary.paidCount}/{data.summary.totalStudents}
+                </strong>
+              </div>
+            </div>
+
+            <div className="thu-ho-card thu-ho-admin-panel">
+              <div className="thu-ho-admin-toolbar">
+                <div className="thu-ho-filters" role="group" aria-label="Lọc trạng thái">
+                  <button
+                    type="button"
+                    className={filter === 'all' ? 'btn btn-primary thu-ho-filter' : 'btn thu-ho-filter'}
+                    onClick={() => setFilter('all')}
+                  >
+                    Tất cả ({data.summary.totalStudents})
+                  </button>
+                  <button
+                    type="button"
+                    className={filter === 'unpaid' ? 'btn btn-primary thu-ho-filter' : 'btn thu-ho-filter'}
+                    onClick={() => setFilter('unpaid')}
+                  >
+                    Chưa đóng ({data.summary.unpaidCount})
+                  </button>
+                  <button
+                    type="button"
+                    className={filter === 'paid' ? 'btn btn-primary thu-ho-filter' : 'btn thu-ho-filter'}
+                    onClick={() => setFilter('paid')}
+                  >
+                    Đã đóng ({data.summary.paidCount})
+                  </button>
+                </div>
+
+                <div className="thu-ho-search-wrap thu-ho-admin-search">
+                  <input
+                    type="search"
+                    className="thu-ho-search"
+                    placeholder="Tìm tên hoặc ghi chú..."
+                    value={adminQuery}
+                    onChange={(e) => setAdminQuery(e.target.value)}
+                    aria-label="Tìm học sinh trong quản trị"
+                  />
+                  {adminQuery ? (
+                    <button
+                      type="button"
+                      className="thu-ho-search-clear"
+                      onClick={() => setAdminQuery('')}
+                      aria-label="Xóa tìm kiếm"
+                    >
+                      ×
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+
+              <div className="thu-ho-admin-list">
+                {filteredAdmin.length === 0 ? (
+                  <p className="thu-ho-empty">Không có học sinh nào trong mục này.</p>
+                ) : (
+                  filteredAdmin.map((student) => {
+                    const draft = noteDrafts[student.id] ?? student.note;
+                    const noteDirty = draft.trim() !== student.note.trim();
+                    const isSaving = savingId === student.id;
+                    return (
+                      <div
+                        key={student.id}
+                        className={`thu-ho-admin-row${student.paid ? ' is-paid' : ''}`}
+                      >
+                        <div className="thu-ho-admin-main">
+                          <span className="thu-ho-stt">{student.stt}</span>
+                          <div className="thu-ho-admin-info">
+                            <strong>{student.name}</strong>
+                            <small>
+                              {formatMonthsShort(student.months)} ({student.monthCount} tháng) •{' '}
+                              <b className="thu-ho-admin-amt">{formatVnd(student.amount)}đ</b>
+                              {student.paid && student.paidAt
+                                ? ` • ${formatPaidDate(student.paidAt)}`
+                                : ''}
+                            </small>
+                          </div>
+                        </div>
+
+                        <div className="thu-ho-admin-controls">
+                          <div className="thu-ho-note-group">
+                            <input
+                              type="text"
+                              className="thu-ho-note-input"
+                              placeholder="Ghi chú..."
+                              maxLength={200}
+                              value={draft}
+                              disabled={isSaving}
+                              onChange={(e) =>
+                                setNoteDrafts((prev) => ({
+                                  ...prev,
+                                  [student.id]: e.target.value,
+                                }))
+                              }
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' && noteDirty) {
+                                  e.preventDefault();
+                                  void updatePayment(student, student.paid, draft);
+                                }
+                              }}
+                              aria-label={`Ghi chú cho ${student.name}`}
+                            />
+                            {noteDirty ? (
+                              <button
+                                type="button"
+                                className="btn thu-ho-note-save"
+                                disabled={isSaving}
+                                onClick={() => void updatePayment(student, student.paid, draft)}
+                              >
+                                Lưu
+                              </button>
+                            ) : null}
+                          </div>
+
+                          <button
+                            type="button"
+                            className={`btn thu-ho-toggle-btn${student.paid ? ' is-paid' : ' btn-primary'}`}
+                            disabled={Boolean(savingId)}
+                            onClick={() => void updatePayment(student, !student.paid)}
+                          >
+                            {isSaving
+                              ? 'Đang lưu...'
+                              : student.paid
+                                ? '✓ Đã đóng — Bỏ đánh dấu'
+                                : 'Đánh dấu đã đóng'}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          </section>
+        )}
+      </main>
+
+      {toast ? (
+        <div className="toast" role="status" aria-live="polite">
+          {toast}
+        </div>
+      ) : null}
+    </div>
+  );
+}

@@ -3,6 +3,7 @@ import Link from 'next/link';
 const links = [
   { href: '/', label: 'Trang chủ', id: 'home' },
   { href: '/on-tap', label: 'Ôn tập', id: 'study' },
+  { href: '/thu-ho', label: 'Thu hộ', id: 'thu-ho' },
   { href: '/thoi-khoa-bieu', label: 'Thời khóa biểu', id: 'schedule' },
   { href: '/bang', label: 'Note việc', id: 'board' },
 ] as const;

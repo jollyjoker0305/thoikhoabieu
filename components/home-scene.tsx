@@ -44,6 +44,13 @@ export function HomeScene({ schedule }: { schedule: ScheduleDoc }) {
               </div>
             </div>
           </section>
+          <Link href="/thu-ho" className="scene-card scene-card-wide scene-thu-ho-card">
+            <div className="scene-card-foot">
+              <h2>Thu hộ Toán TA</h2>
+              <span className="scene-study-cta">Quét mã QR →</span>
+            </div>
+            <p className="scene-thu-ho-meta">46 học sinh • 120.000đ/tháng • Quét mã VietQR</p>
+          </Link>
           <Link href="/thoi-khoa-bieu" className="scene-card">
             <div className="scene-card-foot">
               <h2>Thời khóa biểu</h2>
