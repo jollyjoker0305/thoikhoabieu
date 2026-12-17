@@ -24,6 +24,8 @@ const SESSION_MAX_AGE_SECONDS = 604800; // 7 days
 
 const MAX_SYNC_BODY_BYTES = 15 * 1024 * 1024; // 15 MB
 const MAX_MIGRATE_BODY_BYTES = 50 * 1024 * 1024; // 50 MB for multi-device migration
+const MAX_MIGRATE_ATTEMPTS_PER_BATCH = 20;
+const MAX_MIGRATE_BATCH_BYTES = Math.floor(1.5 * 1024 * 1024); // ~1.5 MB per outbound migration batch
 const MIGRATE_TIMEOUT_MS = 15_000;
 const CHECK_TARGET_TIMEOUT_MS = 6_000;
 
@@ -549,6 +551,120 @@ function countAllAttempts(targetStore) {
     total += Object.keys(dev.attempts || {}).length;
   }
   return total;
+}
+
+/**
+ * Splits all devices and attempts in the local store into sequential migration batches.
+ * Each batch stays within MAX_MIGRATE_ATTEMPTS_PER_BATCH attempts and ~MAX_MIGRATE_BATCH_BYTES
+ * serialized JSON (always allowing at least 1 attempt per batch if an individual attempt with
+ * handwritten photos is large). Devices with 0 attempts are still included so their nickname,
+ * mastered list, and bestExams migrate cleanly.
+ */
+function buildMigrationBatches(targetStore, migratedAt = Date.now()) {
+  const baseEnvelopeBytes = Buffer.byteLength(
+    JSON.stringify({
+      sourceRole: config.role,
+      sourceServerName: config.serverName,
+      migratedAt,
+      batchIndex: 9999,
+      batchTotal: 9999,
+      devices: {},
+    }),
+    'utf8',
+  );
+
+  const batches = [];
+  let batchDevices = {};
+  let batchAttemptCount = 0;
+  let batchBytes = baseEnvelopeBytes;
+
+  const flushBatch = () => {
+    if (Object.keys(batchDevices).length === 0) return;
+    batches.push({ devices: batchDevices });
+    batchDevices = {};
+    batchAttemptCount = 0;
+    batchBytes = baseEnvelopeBytes;
+  };
+
+  for (const dev of Object.values(targetStore.devices || {})) {
+    if (!dev || !dev.deviceId) continue;
+
+    const fullDeviceMeta = {
+      deviceId: dev.deviceId,
+      nickname: dev.nickname || '',
+      deviceInfo: dev.deviceInfo || {},
+      firstSeenAt: dev.firstSeenAt,
+      lastSeenAt: dev.lastSeenAt,
+      mastered: Array.isArray(dev.mastered) ? [...dev.mastered] : [],
+      bestExams: dev.bestExams ? { ...dev.bestExams } : {},
+      attempts: [],
+    };
+
+    const makeContinuationStub = () => ({
+      deviceId: dev.deviceId,
+      firstSeenAt: dev.firstSeenAt,
+      lastSeenAt: dev.lastSeenAt,
+      attempts: [],
+    });
+
+    const attemptList = Object.values(dev.attempts || {});
+
+    if (attemptList.length === 0) {
+      const entryBytes =
+        Buffer.byteLength(`${JSON.stringify(dev.deviceId)}:${JSON.stringify(fullDeviceMeta)}`, 'utf8') + 2;
+      if (Object.keys(batchDevices).length > 0 && batchBytes + entryBytes > MAX_MIGRATE_BATCH_BYTES) {
+        flushBatch();
+      }
+      batchDevices[dev.deviceId] = fullDeviceMeta;
+      batchBytes += entryBytes;
+      continue;
+    }
+
+    let deviceMentioned = false;
+
+    for (const attempt of attemptList) {
+      const attemptBytes = Buffer.byteLength(JSON.stringify(attempt), 'utf8') + 2;
+
+      const calcHeaderBytes = () => {
+        if (batchDevices[dev.deviceId]) return 0;
+        const stub = deviceMentioned ? makeContinuationStub() : fullDeviceMeta;
+        return Buffer.byteLength(`${JSON.stringify(dev.deviceId)}:${JSON.stringify(stub)}`, 'utf8') + 2;
+      };
+
+      let headerBytes = calcHeaderBytes();
+      const batchHasContent = batchAttemptCount > 0 || Object.keys(batchDevices).length > 0;
+      const exceedsCount = batchAttemptCount >= MAX_MIGRATE_ATTEMPTS_PER_BATCH;
+      const exceedsBytes = batchHasContent && batchBytes + headerBytes + attemptBytes > MAX_MIGRATE_BATCH_BYTES;
+
+      if (exceedsCount || exceedsBytes) {
+        flushBatch();
+        headerBytes = calcHeaderBytes();
+      }
+
+      if (!batchDevices[dev.deviceId]) {
+        batchDevices[dev.deviceId] = deviceMentioned
+          ? makeContinuationStub()
+          : {
+              ...fullDeviceMeta,
+              attempts: [],
+            };
+        batchBytes += headerBytes;
+        deviceMentioned = true;
+      }
+
+      batchDevices[dev.deviceId].attempts.push(attempt);
+      batchAttemptCount += 1;
+      batchBytes += attemptBytes;
+    }
+  }
+
+  flushBatch();
+
+  if (batches.length === 0) {
+    batches.push({ devices: {} });
+  }
+
+  return batches;
 }
 
 function buildHistoryPayload(targetStore) {
@@ -1082,81 +1198,158 @@ async function handleRequest(req, res) {
         : config.migrateSecret;
 
     const clearAfterMigrate = body.clearAfterMigrate === true;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), MIGRATE_TIMEOUT_MS);
+    const migrationStartedAt = Date.now();
+    const batches = buildMigrationBatches(store, migrationStartedAt);
+    const totalBatches = batches.length;
 
-    try {
-      const response = await fetch(`${target}/api/migrate-receive`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-Migrate-Key': effectiveMigrateKey,
-        },
-        body: JSON.stringify({
-          sourceRole: config.role,
-          sourceServerName: config.serverName,
-          migratedAt: Date.now(),
-          devices: store.devices,
-        }),
-        signal: controller.signal,
-      });
-      clearTimeout(timer);
+    let batchesSent = 0;
+    let totalAddedAttempts = 0;
+    let lastTotalDevices = 0;
+    let lastTotalAttempts = 0;
+    const migratedDeviceIds = new Set();
+
+    for (let i = 0; i < totalBatches; i += 1) {
+      const batch = batches[i];
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), MIGRATE_TIMEOUT_MS);
+
+      let response;
+      try {
+        response = await fetch(`${target}/api/migrate-receive`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-Migrate-Key': effectiveMigrateKey,
+          },
+          body: JSON.stringify({
+            sourceRole: config.role,
+            sourceServerName: config.serverName,
+            migratedAt: migrationStartedAt,
+            batchIndex: i + 1,
+            batchTotal: totalBatches,
+            devices: batch.devices,
+          }),
+          signal: controller.signal,
+        });
+      } catch {
+        clearTimeout(timer);
+        const partialNote =
+          batchesSent > 0
+            ? ` Đã chuyển thành công ${batchesSent}/${totalBatches} đợt (thêm ${totalAddedAttempts} lượt) trước khi gián đoạn; dữ liệu trên Jolly vẫn được giữ nguyên để đẩy lại.`
+            : '';
+        sendJson(res, 502, {
+          ok: false,
+          target,
+          batchesSent,
+          totalBatches,
+          addedAttempts: totalAddedAttempts,
+          error: `Không kết nối được tới MC (${target}). Hãy kiểm tra xem máy MC đã bật và chạy server chưa.${partialNote}`,
+        });
+        return;
+      }
 
       if (response.status === 401 || response.status === 403) {
+        clearTimeout(timer);
+        const partialNote =
+          batchesSent > 0
+            ? ` Đã chuyển thành công ${batchesSent}/${totalBatches} đợt trước khi bị từ chối ở đợt ${i + 1}/${totalBatches}; dữ liệu trên Jolly vẫn được giữ nguyên.`
+            : '';
         sendJson(res, 502, {
           ok: false,
           target,
           upstreamStatus: response.status,
-          error: `MC (${target}) từ chối xác thực migrate. Hãy kiểm tra MIGRATE_SECRET hoặc tài khoản/mật khẩu giữa Jolly và MC.`,
+          batchesSent,
+          totalBatches,
+          addedAttempts: totalAddedAttempts,
+          error: `MC (${target}) từ chối xác thực migrate. Hãy kiểm tra MIGRATE_SECRET hoặc tài khoản/mật khẩu giữa Jolly và MC.${partialNote}`,
         });
         return;
       }
 
       if (!response.ok) {
+        clearTimeout(timer);
+        const partialNote =
+          batchesSent > 0
+            ? ` Đã chuyển thành công ${batchesSent}/${totalBatches} đợt (thêm ${totalAddedAttempts} lượt) trước khi gặp lỗi ở đợt ${i + 1}/${totalBatches}; dữ liệu trên Jolly vẫn được giữ nguyên.`
+            : '';
         sendJson(res, 502, {
           ok: false,
           target,
-          error: `Không kết nối được tới MC (${target}). Hãy kiểm tra xem máy MC đã bật và chạy server chưa.`,
+          upstreamStatus: response.status,
+          batchesSent,
+          totalBatches,
+          addedAttempts: totalAddedAttempts,
+          error: `Không kết nối được tới MC (${target}) (HTTP ${response.status}). Hãy kiểm tra xem máy MC đã bật và chạy server chưa.${partialNote}`,
         });
         return;
       }
 
-      const remote = await response.json();
+      let remote;
+      try {
+        remote = await response.json();
+      } catch {
+        clearTimeout(timer);
+        const partialNote =
+          batchesSent > 0
+            ? ` Đã chuyển thành công ${batchesSent}/${totalBatches} đợt trước khi gặp phản hồi lỗi ở đợt ${i + 1}/${totalBatches}; dữ liệu trên Jolly vẫn được giữ nguyên.`
+            : '';
+        sendJson(res, 502, {
+          ok: false,
+          target,
+          batchesSent,
+          totalBatches,
+          addedAttempts: totalAddedAttempts,
+          error: `Phản hồi từ MC (${target}) không hợp lệ.${partialNote}`,
+        });
+        return;
+      } finally {
+        clearTimeout(timer);
+      }
+
       if (!remote || remote.ok !== true) {
+        const partialNote =
+          batchesSent > 0
+            ? ` Đã chuyển thành công ${batchesSent}/${totalBatches} đợt trước khi gián đoạn ở đợt ${i + 1}/${totalBatches}; dữ liệu trên Jolly vẫn được giữ nguyên.`
+            : '';
         sendJson(res, 502, {
           ok: false,
           target,
-          error: `Không kết nối được tới MC (${target}). Hãy kiểm tra xem máy MC đã bật và chạy server chưa.`,
+          batchesSent,
+          totalBatches,
+          addedAttempts: totalAddedAttempts,
+          error: `Không kết nối được tới MC (${target}). Hãy kiểm tra xem máy MC đã bật và chạy server chưa.${partialNote}`,
         });
         return;
       }
 
-      const migratedAt = Date.now();
-      store.lastMigratedAt = migratedAt;
-      store.updatedAt = migratedAt;
-      if (clearAfterMigrate) {
-        store.devices = {};
+      batchesSent += 1;
+      totalAddedAttempts += Number(remote.addedAttempts || 0);
+      lastTotalDevices = Number(remote.totalDevices || 0);
+      lastTotalAttempts = Number(remote.totalAttempts || 0);
+      for (const devId of Object.keys(batch.devices)) {
+        migratedDeviceIds.add(devId);
       }
-      saveStoreAtomic(config.dataFile, store);
-
-      sendJson(res, 200, {
-        ok: true,
-        target,
-        mergedDevices: Number(remote.mergedDevices || 0),
-        addedAttempts: Number(remote.addedAttempts || 0),
-        totalDevices: Number(remote.totalDevices || 0),
-        totalAttempts: Number(remote.totalAttempts || 0),
-        clearedLocal: clearAfterMigrate,
-        migratedAt,
-      });
-    } catch {
-      clearTimeout(timer);
-      sendJson(res, 502, {
-        ok: false,
-        target,
-        error: `Không kết nối được tới MC (${target}). Hãy kiểm tra xem máy MC đã bật và chạy server chưa.`,
-      });
     }
+
+    const migratedAt = Date.now();
+    store.lastMigratedAt = migratedAt;
+    store.updatedAt = migratedAt;
+    if (clearAfterMigrate) {
+      store.devices = {};
+    }
+    saveStoreAtomic(config.dataFile, store);
+
+    sendJson(res, 200, {
+      ok: true,
+      target,
+      mergedDevices: migratedDeviceIds.size,
+      addedAttempts: totalAddedAttempts,
+      totalDevices: lastTotalDevices,
+      totalAttempts: lastTotalAttempts,
+      batchesSent,
+      clearedLocal: clearAfterMigrate,
+      migratedAt,
+    });
     return;
   }
 

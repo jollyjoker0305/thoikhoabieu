@@ -9,6 +9,7 @@ import { stopAllSpeech } from '@/components/voice-controls';
 import { generateRandomExam, getPoolStats } from '@/lib/exam-generator';
 import { studySubjects } from '@/lib/study-data';
 import {
+  MAX_ATTEMPTS,
   deleteExamAttempt,
   emptyStudyProgress,
   formatAttemptDateTime,
@@ -22,6 +23,38 @@ import { setupSilentRetryListeners, syncStudyHistorySilently } from '@/lib/study
 import type { StudyExam, SubjectStudy } from '@/lib/study-types';
 
 type StudyMode = 'knowledge' | 'sample' | 'practice' | 'history';
+
+const HISTORY_PAGE_SIZE = 30;
+
+function getPaginationItems(currentPage: number, totalPages: number): Array<number | 'ellipsis'> {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, index) => index + 1);
+  }
+  const pages = new Set<number>([1, totalPages, currentPage - 1, currentPage, currentPage + 1]);
+  if (currentPage <= 3) {
+    pages.add(2);
+    pages.add(3);
+    pages.add(4);
+  }
+  if (currentPage >= totalPages - 2) {
+    pages.add(totalPages - 3);
+    pages.add(totalPages - 2);
+    pages.add(totalPages - 1);
+  }
+  const sorted = Array.from(pages)
+    .filter((p) => p >= 1 && p <= totalPages)
+    .sort((a, b) => a - b);
+
+  const items: Array<number | 'ellipsis'> = [];
+  for (let i = 0; i < sorted.length; i += 1) {
+    const page = sorted[i];
+    if (i > 0 && page - sorted[i - 1] > 1) {
+      items.push('ellipsis');
+    }
+    items.push(page);
+  }
+  return items;
+}
 
 function formatScore(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/\.?0+$/, '').replace('.', ',');
@@ -42,12 +75,14 @@ export function StudySubjectClient({ subject }: { subject: SubjectStudy }) {
   const [rollCount, setRollCount] = useState(0);
   const [progress, setProgress] = useState<StudyProgress>(emptyStudyProgress);
   const [reviewingAttempt, setReviewingAttempt] = useState<ExamAttemptRecord | null>(null);
+  const [historyPage, setHistoryPage] = useState(1);
   const [practiceRetryLocked, setPracticeRetryLocked] = useState(false);
   const [aiStatus, setAiStatus] = useState<{ aiEnabled: boolean; provider: string | null }>({
     aiEnabled: false,
     provider: null,
   });
   const practiceTopRef = useRef<HTMLDivElement | null>(null);
+  const historyTopRef = useRef<HTMLElement | null>(null);
 
   const poolStats = useMemo(() => getPoolStats(subject), [subject]);
 
@@ -70,11 +105,37 @@ export function StudySubjectClient({ subject }: { subject: SubjectStudy }) {
     [progress.attempts, subject.id],
   );
 
+  const totalHistoryPages = Math.max(1, Math.ceil(subjectAttempts.length / HISTORY_PAGE_SIZE));
+  const safeHistoryPage = Math.min(Math.max(1, historyPage), totalHistoryPages);
+
+  useEffect(() => {
+    if (historyPage !== safeHistoryPage) {
+      setHistoryPage(safeHistoryPage);
+    }
+  }, [historyPage, safeHistoryPage]);
+
+  const paginatedSubjectAttempts = useMemo(() => {
+    const start = (safeHistoryPage - 1) * HISTORY_PAGE_SIZE;
+    return subjectAttempts.slice(start, start + HISTORY_PAGE_SIZE);
+  }, [subjectAttempts, safeHistoryPage]);
+
+  const historyRangeStart =
+    subjectAttempts.length === 0 ? 0 : (safeHistoryPage - 1) * HISTORY_PAGE_SIZE + 1;
+  const historyRangeEnd = Math.min(
+    subjectAttempts.length,
+    (safeHistoryPage - 1) * HISTORY_PAGE_SIZE + paginatedSubjectAttempts.length,
+  );
+  const historyPaginationItems = useMemo(
+    () => getPaginationItems(safeHistoryPage, totalHistoryPages),
+    [safeHistoryPage, totalHistoryPages],
+  );
+
   useEffect(() => {
     stopAllSpeech();
     setRandomExam(null);
     setRollCount(0);
     setPracticeRetryLocked(false);
+    setHistoryPage(1);
 
     const loaded = loadStudyProgress();
     setProgress(loaded);
@@ -186,6 +247,14 @@ export function StudySubjectClient({ subject }: { subject: SubjectStudy }) {
     };
     const next = saveExamAttempt(attempt);
     setProgress(next);
+    setHistoryPage(1);
+  }
+
+  function handleHistoryPageChange(nextPage: number) {
+    const clamped = Math.min(Math.max(1, nextPage), totalHistoryPages);
+    if (clamped === safeHistoryPage) return;
+    setHistoryPage(clamped);
+    historyTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   function handleOpenAttempt(attempt: ExamAttemptRecord) {
@@ -370,11 +439,14 @@ export function StudySubjectClient({ subject }: { subject: SubjectStudy }) {
               onStartNewExamFromHistory={handleStartNewExamFromHistory}
             />
           ) : (
-            <section className="history-panel" aria-label="Lịch sử làm bài môn học">
+            <section className="history-panel" ref={historyTopRef} aria-label="Lịch sử làm bài môn học">
               <div className="history-panel-head">
                 <div>
                   <h2>Lịch sử làm bài ({subjectAttempts.length})</h2>
-                  <p>Mỗi lần nộp bài hoàn chỉnh sẽ được lưu tự động trên máy này (tối đa 30 bài gần nhất).</p>
+                  <p>
+                    Mỗi lần nộp bài hoàn chỉnh sẽ được lưu tự động trên máy này (tối đa{' '}
+                    {MAX_ATTEMPTS.toLocaleString('vi-VN')} bài gần nhất).
+                  </p>
                 </div>
               </div>
 
@@ -393,75 +465,138 @@ export function StudySubjectClient({ subject }: { subject: SubjectStudy }) {
                   </div>
                 </div>
               ) : (
-                <div className="history-list">
-                  {subjectAttempts.map((attempt) => {
-                    const pct = attempt.maxScore > 0 ? Math.round((attempt.score / attempt.maxScore) * 100) : 0;
-                    const scoreTone = pct >= 80 ? 'is-good' : pct >= 50 ? 'is-mid' : 'is-low';
-                    return (
-                      <article key={attempt.id} className="history-card">
-                        <div className="history-card-main">
-                          <div className="history-card-top">
-                            <span
-                              className={
-                                attempt.mode === 'sample' ? 'study-pill' : 'study-pill study-pill-soft'
-                              }
-                            >
-                              {attempt.mode === 'sample' ? 'Đề minh họa' : 'Đề ngẫu nhiên'}
-                            </span>
-                            <span className="history-time">{formatAttemptDateTime(attempt.submittedAt)}</span>
+                <>
+                  <div className="history-range-bar">
+                    <span className="history-range-text">
+                      Hiển thị {historyRangeStart}–{historyRangeEnd} / {subjectAttempts.length} lần làm bài
+                    </span>
+                    {totalHistoryPages > 1 ? (
+                      <span className="history-page-indicator">
+                        Trang {safeHistoryPage} / {totalHistoryPages}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  <div className="history-list">
+                    {paginatedSubjectAttempts.map((attempt) => {
+                      const pct = attempt.maxScore > 0 ? Math.round((attempt.score / attempt.maxScore) * 100) : 0;
+                      const scoreTone = pct >= 80 ? 'is-good' : pct >= 50 ? 'is-mid' : 'is-low';
+                      return (
+                        <article key={attempt.id} className="history-card">
+                          <div className="history-card-main">
+                            <div className="history-card-top">
+                              <span
+                                className={
+                                  attempt.mode === 'sample' ? 'study-pill' : 'study-pill study-pill-soft'
+                                }
+                              >
+                                {attempt.mode === 'sample' ? 'Đề minh họa' : 'Đề ngẫu nhiên'}
+                              </span>
+                              <span className="history-time">{formatAttemptDateTime(attempt.submittedAt)}</span>
+                            </div>
+
+                            <h3 className="history-card-title">{attempt.examTitle}</h3>
+
+                            <div className="history-card-meta">
+                              <span className={`history-score-badge ${scoreTone}`}>
+                                {formatScore(attempt.score)}/{formatScore(attempt.maxScore)} đ
+                              </span>
+                              {attempt.objectiveMax > 0 ? (
+                                <span className="history-meta-chip">
+                                  TN: {formatScore(attempt.objectiveScore)}/{formatScore(attempt.objectiveMax)} đ
+                                </span>
+                              ) : null}
+                              {attempt.essayMax > 0 ? (
+                                <span className="history-meta-chip">
+                                  TL: {formatScore(attempt.essayScore)}/{formatScore(attempt.essayMax)} đ
+                                </span>
+                              ) : null}
+                              <span
+                                className={
+                                  attempt.imperfectIds.length === 0
+                                    ? 'history-meta-chip is-perfect'
+                                    : 'history-meta-chip is-imperfect'
+                                }
+                              >
+                                {attempt.imperfectIds.length === 0
+                                  ? '✓ Trọn điểm'
+                                  : `${attempt.imperfectIds.length} câu chưa trọn điểm`}
+                              </span>
+                            </div>
                           </div>
 
-                          <h3 className="history-card-title">{attempt.examTitle}</h3>
-
-                          <div className="history-card-meta">
-                            <span className={`history-score-badge ${scoreTone}`}>
-                              {formatScore(attempt.score)}/{formatScore(attempt.maxScore)} đ
-                            </span>
-                            {attempt.objectiveMax > 0 ? (
-                              <span className="history-meta-chip">
-                                TN: {formatScore(attempt.objectiveScore)}/{formatScore(attempt.objectiveMax)} đ
-                              </span>
-                            ) : null}
-                            {attempt.essayMax > 0 ? (
-                              <span className="history-meta-chip">
-                                TL: {formatScore(attempt.essayScore)}/{formatScore(attempt.essayMax)} đ
-                              </span>
-                            ) : null}
-                            <span
-                              className={
-                                attempt.imperfectIds.length === 0
-                                  ? 'history-meta-chip is-perfect'
-                                  : 'history-meta-chip is-imperfect'
-                              }
+                          <div className="history-card-actions">
+                            <button
+                              type="button"
+                              className="btn btn-primary"
+                              onClick={() => handleOpenAttempt(attempt)}
                             >
-                              {attempt.imperfectIds.length === 0
-                                ? '✓ Trọn điểm'
-                                : `${attempt.imperfectIds.length} câu chưa trọn điểm`}
-                            </span>
+                              Xem lại bài
+                            </button>
+                            <button
+                              type="button"
+                              className="btn btn-quiet history-delete-btn"
+                              aria-label={`Xóa bài làm lúc ${formatAttemptDateTime(attempt.submittedAt)}`}
+                              onClick={() => handleDeleteAttempt(attempt.id)}
+                            >
+                              Xóa
+                            </button>
                           </div>
-                        </div>
+                        </article>
+                      );
+                    })}
+                  </div>
 
-                        <div className="history-card-actions">
-                          <button
-                            type="button"
-                            className="btn btn-primary"
-                            onClick={() => handleOpenAttempt(attempt)}
-                          >
-                            Xem lại bài
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-quiet history-delete-btn"
-                            aria-label={`Xóa bài làm lúc ${formatAttemptDateTime(attempt.submittedAt)}`}
-                            onClick={() => handleDeleteAttempt(attempt.id)}
-                          >
-                            Xóa
-                          </button>
-                        </div>
-                      </article>
-                    );
-                  })}
-                </div>
+                  {totalHistoryPages > 1 ? (
+                    <nav className="history-pagination" aria-label="Phân trang lịch sử làm bài">
+                      <button
+                        type="button"
+                        className="btn history-page-btn"
+                        disabled={safeHistoryPage <= 1}
+                        onClick={() => handleHistoryPageChange(safeHistoryPage - 1)}
+                      >
+                        ← Trang trước
+                      </button>
+
+                      <div className="history-page-jumps" aria-label="Chọn trang">
+                        {historyPaginationItems.map((item, idx) =>
+                          item === 'ellipsis' ? (
+                            <span key={`ellipsis-${idx}`} className="history-page-ellipsis" aria-hidden="true">
+                              …
+                            </span>
+                          ) : (
+                            <button
+                              key={item}
+                              type="button"
+                              className={
+                                item === safeHistoryPage
+                                  ? 'btn history-page-num is-active'
+                                  : 'btn history-page-num'
+                              }
+                              aria-current={item === safeHistoryPage ? 'page' : undefined}
+                              onClick={() => handleHistoryPageChange(item)}
+                            >
+                              {item}
+                            </button>
+                          ),
+                        )}
+                      </div>
+
+                      <span className="history-page-status" aria-live="polite">
+                        Trang {safeHistoryPage} / {totalHistoryPages}
+                      </span>
+
+                      <button
+                        type="button"
+                        className="btn history-page-btn"
+                        disabled={safeHistoryPage >= totalHistoryPages}
+                        onClick={() => handleHistoryPageChange(safeHistoryPage + 1)}
+                      >
+                        Trang sau →
+                      </button>
+                    </nav>
+                  ) : null}
+                </>
               )}
             </section>
           )

@@ -1,4 +1,9 @@
-import { loadStudyProgress, type StudyProgress } from '@/lib/study-progress';
+import {
+  hydrateAttempt,
+  loadStudyProgress,
+  type ExamAttemptRecord,
+  type StudyProgress,
+} from '@/lib/study-progress';
 
 const DEVICE_ID_STORAGE_KEY = 'lop-6a01-device-id-v1';
 const SYNC_META_STORAGE_KEY = 'lop-6a01-sync-meta-v1';
@@ -9,14 +14,21 @@ const DEFAULT_SYNC_ENDPOINTS = [
 ] as const;
 
 const REQUEST_TIMEOUT_MS = 6500;
+const BATCH_REQUEST_TIMEOUT_MS = 12_000;
 const AUTO_RETRY_THROTTLE_MS = 30_000;
 const PERIODIC_RETRY_INTERVAL_MS = 3 * 60 * 1000;
+
+export const MAX_ATTEMPTS_PER_BATCH = 10;
+export const MAX_BATCH_BYTES = 750 * 1024;
+const MAX_TRACKED_SYNCED_IDS = 1500;
 
 export type StudySyncMeta = {
   dirty: boolean;
   lastFingerprint: string;
   lastSyncedAt: number | null;
   lastTarget: string | null;
+  syncedAttemptIdsByTarget: Record<string, string[]>;
+  lastMetaFingerprintByTarget: Record<string, string>;
 };
 
 type DeviceInfoPayload = {
@@ -33,6 +45,12 @@ type StudySyncPayload = {
   progress: StudyProgress;
 };
 
+type SyncBatch = {
+  attemptIds: string[];
+  includesMeta: boolean;
+  body: string;
+};
+
 type NavigatorWithUAData = Navigator & {
   userAgentData?: {
     platform?: string;
@@ -45,11 +63,22 @@ let memorySyncMeta: StudySyncMeta = {
   lastFingerprint: '',
   lastSyncedAt: null,
   lastTarget: null,
+  syncedAttemptIdsByTarget: {},
+  lastMetaFingerprintByTarget: {},
 };
 
 let inFlightSync: Promise<boolean> | null = null;
 let pendingForcedSync = false;
 let lastSyncAttemptAt = 0;
+
+const sharedTextEncoder = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
+
+function utf8ByteLength(text: string): number {
+  if (sharedTextEncoder) {
+    return sharedTextEncoder.encode(text).length;
+  }
+  return text.length * 2;
+}
 
 function getSyncEndpoints(): string[] {
   const raw = process.env.NEXT_PUBLIC_SYNC_ENDPOINTS;
@@ -126,33 +155,106 @@ export function getOrCreateDeviceId(): string {
   return nextId;
 }
 
+function sanitizeStringArrayMap(raw: unknown): Record<string, string[]> {
+  if (!raw || typeof raw !== 'object') return {};
+  const result: Record<string, string[]> = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof key !== 'string' || !key || !Array.isArray(value)) continue;
+    const seen = new Set<string>();
+    const cleaned: string[] = [];
+    for (const item of value) {
+      if (typeof item === 'string' && item.length > 0 && !seen.has(item)) {
+        seen.add(item);
+        cleaned.push(item);
+        if (cleaned.length >= MAX_TRACKED_SYNCED_IDS) break;
+      }
+    }
+    result[key] = cleaned;
+  }
+  return result;
+}
+
+function sanitizeStringMap(raw: unknown): Record<string, string> {
+  if (!raw || typeof raw !== 'object') return {};
+  const result: Record<string, string> = {};
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof key === 'string' && key && typeof value === 'string') {
+      result[key] = value;
+    }
+  }
+  return result;
+}
+
+function cloneSyncMeta(meta: StudySyncMeta): StudySyncMeta {
+  const syncedAttemptIdsByTarget: Record<string, string[]> = {};
+  for (const [key, list] of Object.entries(meta.syncedAttemptIdsByTarget)) {
+    syncedAttemptIdsByTarget[key] = [...list];
+  }
+  return {
+    dirty: meta.dirty,
+    lastFingerprint: meta.lastFingerprint,
+    lastSyncedAt: meta.lastSyncedAt,
+    lastTarget: meta.lastTarget,
+    syncedAttemptIdsByTarget,
+    lastMetaFingerprintByTarget: { ...meta.lastMetaFingerprintByTarget },
+  };
+}
+
 function readSyncMeta(): StudySyncMeta {
-  if (typeof window === 'undefined') return { ...memorySyncMeta };
+  if (typeof window === 'undefined') return cloneSyncMeta(memorySyncMeta);
   try {
     const raw = window.localStorage.getItem(SYNC_META_STORAGE_KEY);
-    if (!raw) return { ...memorySyncMeta };
+    if (!raw) return cloneSyncMeta(memorySyncMeta);
     const parsed = JSON.parse(raw) as Partial<StudySyncMeta>;
     const normalized: StudySyncMeta = {
       dirty: Boolean(parsed.dirty),
       lastFingerprint: typeof parsed.lastFingerprint === 'string' ? parsed.lastFingerprint : '',
       lastSyncedAt: typeof parsed.lastSyncedAt === 'number' ? parsed.lastSyncedAt : null,
       lastTarget: typeof parsed.lastTarget === 'string' ? parsed.lastTarget : null,
+      syncedAttemptIdsByTarget: sanitizeStringArrayMap(parsed.syncedAttemptIdsByTarget),
+      lastMetaFingerprintByTarget: sanitizeStringMap(parsed.lastMetaFingerprintByTarget),
     };
-    memorySyncMeta = normalized;
+    memorySyncMeta = cloneSyncMeta(normalized);
     return normalized;
   } catch {
-    return { ...memorySyncMeta };
+    return cloneSyncMeta(memorySyncMeta);
   }
 }
 
 function writeSyncMeta(next: StudySyncMeta): void {
-  memorySyncMeta = { ...next };
+  memorySyncMeta = cloneSyncMeta(next);
   if (typeof window === 'undefined') return;
   try {
     window.localStorage.setItem(SYNC_META_STORAGE_KEY, JSON.stringify(next));
   } catch {
     // Ignore storage write errors
   }
+}
+
+function mergeAndPruneSyncedIds(
+  existingIds: readonly string[],
+  newlySyncedIds: readonly string[],
+  activeAttemptIds: Set<string>,
+): string[] {
+  const merged: string[] = [];
+  const seen = new Set<string>();
+
+  for (const id of newlySyncedIds) {
+    if (typeof id === 'string' && id && !seen.has(id)) {
+      seen.add(id);
+      merged.push(id);
+    }
+  }
+  for (const id of existingIds) {
+    if (typeof id === 'string' && id && !seen.has(id)) {
+      seen.add(id);
+      merged.push(id);
+    }
+  }
+
+  // Prune to IDs still present in progress.attempts (or newly synced in this batch), capped at 1500
+  const pruned = merged.filter((id) => activeAttemptIds.has(id) || newlySyncedIds.includes(id));
+  return pruned.slice(0, MAX_TRACKED_SYNCED_IDS);
 }
 
 function hashString(input: string): string {
@@ -164,7 +266,7 @@ function hashString(input: string): string {
   return (hash >>> 0).toString(16).padStart(8, '0');
 }
 
-export function computeStudyProgressFingerprint(progress: StudyProgress): string {
+export function computeStudyMetaFingerprint(progress: StudyProgress): string {
   const masteredSorted = [...progress.mastered].sort();
   const masteredHash = hashString(masteredSorted.join(','));
 
@@ -179,17 +281,21 @@ export function computeStudyProgressFingerprint(progress: StudyProgress): string
   }
   const bestHash = hashString(bestSigParts.join('|'));
 
+  return [
+    `m${progress.mastered.length}:${masteredHash}`,
+    `b${bestEntries.length}:${latestBestUpdatedAt}:${bestHash}`,
+  ].join('|');
+}
+
+export function computeStudyProgressFingerprint(progress: StudyProgress): string {
+  const metaPart = computeStudyMetaFingerprint(progress);
   const latestAttemptId = progress.attempts[0]?.id ?? '';
   const attemptSigParts = progress.attempts.map(
     (item) => `${item.id}:${item.submittedAt}:${item.score}/${item.maxScore}`,
   );
   const attemptsHash = hashString(attemptSigParts.join('|'));
 
-  return [
-    `m${progress.mastered.length}:${masteredHash}`,
-    `b${bestEntries.length}:${latestBestUpdatedAt}:${bestHash}`,
-    `a${progress.attempts.length}:${latestAttemptId}:${attemptsHash}`,
-  ].join('|');
+  return [metaPart, `a${progress.attempts.length}:${latestAttemptId}:${attemptsHash}`].join('|');
 }
 
 function isEmptyProgress(progress: StudyProgress): boolean {
@@ -200,9 +306,39 @@ function isEmptyProgress(progress: StudyProgress): boolean {
   );
 }
 
-function hasUnsyncedChanges(progress: StudyProgress, meta: StudySyncMeta, fingerprint: string): boolean {
+function getPendingWorkForEndpoint(
+  progress: StudyProgress,
+  meta: StudySyncMeta,
+  metaFingerprint: string,
+  endpoint: string,
+): { unsyncedAttempts: ExamAttemptRecord[]; metaChanged: boolean } {
+  const syncedSet = new Set(meta.syncedAttemptIdsByTarget[endpoint] ?? []);
+  const unsyncedAttempts = progress.attempts.filter((attempt) => !syncedSet.has(attempt.id));
+  const lastMetaForTarget = meta.lastMetaFingerprintByTarget[endpoint] ?? '';
+  const metaChanged = metaFingerprint !== lastMetaForTarget;
+  return { unsyncedAttempts, metaChanged };
+}
+
+function hasUnsyncedChanges(
+  progress: StudyProgress,
+  meta: StudySyncMeta,
+  fingerprint: string,
+  metaFingerprint: string,
+): boolean {
   if (isEmptyProgress(progress)) return false;
-  return meta.dirty || fingerprint !== meta.lastFingerprint;
+  if (meta.dirty || fingerprint !== meta.lastFingerprint) return true;
+
+  const endpoints = getSyncEndpoints();
+  const primaryEndpoint = endpoints[0];
+  if (!primaryEndpoint) return false;
+
+  const { unsyncedAttempts, metaChanged } = getPendingWorkForEndpoint(
+    progress,
+    meta,
+    metaFingerprint,
+    primaryEndpoint,
+  );
+  return unsyncedAttempts.length > 0 || metaChanged;
 }
 
 function collectDeviceInfo(): DeviceInfoPayload {
@@ -250,9 +386,117 @@ function collectDeviceInfo(): DeviceInfoPayload {
   };
 }
 
-async function postToEndpoint(endpoint: string, body: string): Promise<boolean> {
+export function buildSyncBatches(params: {
+  deviceId: string;
+  deviceInfo: DeviceInfoPayload;
+  syncedAt: number;
+  progress: StudyProgress;
+  unsyncedAttempts: ExamAttemptRecord[];
+  includeMetaOnFirstBatch: boolean;
+}): SyncBatch[] {
+  const { deviceId, deviceInfo, syncedAt, progress, unsyncedAttempts, includeMetaOnFirstBatch } = params;
+
+  if (unsyncedAttempts.length === 0) {
+    if (!includeMetaOnFirstBatch) {
+      return [];
+    }
+    const payload: StudySyncPayload = {
+      deviceId,
+      deviceInfo,
+      syncedAt,
+      progress: {
+        mastered: progress.mastered,
+        bestExams: progress.bestExams,
+        attempts: [],
+      },
+    };
+    return [
+      {
+        attemptIds: [],
+        includesMeta: true,
+        body: JSON.stringify(payload),
+      },
+    ];
+  }
+
+  const firstEnvelopeBytes = utf8ByteLength(
+    JSON.stringify({
+      deviceId,
+      deviceInfo,
+      syncedAt,
+      progress: {
+        mastered: progress.mastered,
+        bestExams: progress.bestExams,
+        attempts: [],
+      },
+    } satisfies StudySyncPayload),
+  );
+
+  const laterEnvelopeBytes = utf8ByteLength(
+    JSON.stringify({
+      deviceId,
+      deviceInfo,
+      syncedAt,
+      progress: {
+        mastered: [],
+        bestExams: {},
+        attempts: [],
+      },
+    } satisfies StudySyncPayload),
+  );
+
+  const batches: SyncBatch[] = [];
+  let currentAttempts: ExamAttemptRecord[] = [];
+  let currentBytes = firstEnvelopeBytes;
+
+  const flushBatch = () => {
+    if (currentAttempts.length === 0) return;
+    const isFirst = batches.length === 0;
+    const payload: StudySyncPayload = {
+      deviceId,
+      deviceInfo,
+      syncedAt,
+      progress: {
+        mastered: isFirst ? progress.mastered : [],
+        bestExams: isFirst ? progress.bestExams : {},
+        attempts: currentAttempts,
+      },
+    };
+    batches.push({
+      attemptIds: currentAttempts.map((item) => item.id),
+      includesMeta: isFirst,
+      body: JSON.stringify(payload),
+    });
+    currentAttempts = [];
+    currentBytes = laterEnvelopeBytes;
+  };
+
+  for (const rawAttempt of unsyncedAttempts) {
+    const hydrated = hydrateAttempt(rawAttempt);
+    const attemptBytes = utf8ByteLength(JSON.stringify(hydrated)) + 1;
+
+    if (
+      currentAttempts.length > 0 &&
+      (currentAttempts.length >= MAX_ATTEMPTS_PER_BATCH || currentBytes + attemptBytes > MAX_BATCH_BYTES)
+    ) {
+      flushBatch();
+    }
+
+    currentAttempts.push(hydrated);
+    currentBytes += attemptBytes;
+  }
+
+  flushBatch();
+  return batches;
+}
+
+async function postToEndpoint(
+  endpoint: string,
+  body: string,
+  timeoutMs: number = REQUEST_TIMEOUT_MS,
+): Promise<boolean> {
   const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  const timeoutId = controller ? window.setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS) : null;
+  const timeoutId = controller ? window.setTimeout(() => controller.abort(), timeoutMs) : null;
 
   try {
     const response = await fetch(endpoint, {
@@ -292,36 +536,123 @@ export function markStudySyncDirty(): void {
   }
 }
 
-async function executeSyncAttempt(progress: StudyProgress, fingerprint: string): Promise<boolean> {
+async function executeSyncAttempt(
+  progress: StudyProgress,
+  fingerprint: string,
+  metaFingerprint: string,
+): Promise<boolean> {
   const endpoints = getSyncEndpoints();
-  const payload: StudySyncPayload = {
-    deviceId: getOrCreateDeviceId(),
-    deviceInfo: collectDeviceInfo(),
-    syncedAt: Date.now(),
-    progress,
-  };
+  if (endpoints.length === 0) return false;
 
-  let serializedBody: string;
-  try {
-    serializedBody = JSON.stringify(payload);
-  } catch {
-    markStudySyncDirty();
-    return false;
-  }
+  const primaryEndpoint = endpoints[0];
+  const deviceId = getOrCreateDeviceId();
+  const deviceInfo = collectDeviceInfo();
+  const syncedAt = Date.now();
+  const activeAttemptIds = new Set(progress.attempts.map((item) => item.id));
+
+  let meta = readSyncMeta();
 
   for (const endpoint of endpoints) {
-    const ok = await postToEndpoint(endpoint, serializedBody);
-    if (ok) {
+    const { unsyncedAttempts, metaChanged } = getPendingWorkForEndpoint(
+      progress,
+      meta,
+      metaFingerprint,
+      endpoint,
+    );
+
+    if (unsyncedAttempts.length === 0 && !metaChanged) {
+      if (endpoint === primaryEndpoint) {
+        const latestProgress = loadStudyProgress();
+        const latestFingerprint = computeStudyProgressFingerprint(latestProgress);
+        const changedDuringFlight = !isEmptyProgress(latestProgress) && latestFingerprint !== fingerprint;
+        writeSyncMeta({
+          ...meta,
+          dirty: changedDuringFlight,
+          lastFingerprint: fingerprint,
+        });
+        return true;
+      }
+      // Primary endpoint failed earlier, and this fallback endpoint already has all attempts & metadata.
+      // Avoid sending a redundant request; keep dirty so primary is retried silently later.
+      markStudySyncDirty();
+      return false;
+    }
+
+    let batches: SyncBatch[];
+    try {
+      batches = buildSyncBatches({
+        deviceId,
+        deviceInfo,
+        syncedAt,
+        progress,
+        unsyncedAttempts,
+        includeMetaOnFirstBatch: metaChanged || unsyncedAttempts.length > 0,
+      });
+    } catch {
+      markStudySyncDirty();
+      return false;
+    }
+
+    if (batches.length === 0) {
+      continue;
+    }
+
+    let failedOnProbe = false;
+
+    for (let batchIdx = 0; batchIdx < batches.length; batchIdx += 1) {
+      const batch = batches[batchIdx];
+      const timeoutMs = batchIdx === 0 ? REQUEST_TIMEOUT_MS : BATCH_REQUEST_TIMEOUT_MS;
+      const ok = await postToEndpoint(endpoint, batch.body, timeoutMs);
+
+      if (!ok) {
+        if (batchIdx === 0) {
+          // Connectivity probe failed on this endpoint -> fail over immediately to next endpoint
+          failedOnProbe = true;
+          break;
+        }
+        // Mid-stream failure: earlier batches are already checkpointed; keep remaining IDs dirty
+        markStudySyncDirty();
+        return false;
+      }
+
+      // Checkpoint immediately after EVERY successful batch so progress survives browser close
+      const currentMeta = readSyncMeta();
       const latestProgress = loadStudyProgress();
+      const checkpointActiveIds = new Set(activeAttemptIds);
+      for (const item of latestProgress.attempts) {
+        checkpointActiveIds.add(item.id);
+      }
+
+      const prevTargetIds = currentMeta.syncedAttemptIdsByTarget[endpoint] ?? [];
+      const nextTargetIds = mergeAndPruneSyncedIds(prevTargetIds, batch.attemptIds, checkpointActiveIds);
+
+      const nextSyncedByTarget: Record<string, string[]> = {
+        ...currentMeta.syncedAttemptIdsByTarget,
+        [endpoint]: nextTargetIds,
+      };
+      const nextMetaFpByTarget: Record<string, string> = {
+        ...currentMeta.lastMetaFingerprintByTarget,
+        ...(batch.includesMeta ? { [endpoint]: metaFingerprint } : {}),
+      };
+
+      const isFinalBatch = batchIdx === batches.length - 1;
       const latestFingerprint = computeStudyProgressFingerprint(latestProgress);
       const changedDuringFlight = !isEmptyProgress(latestProgress) && latestFingerprint !== fingerprint;
 
-      writeSyncMeta({
-        dirty: changedDuringFlight,
-        lastFingerprint: fingerprint,
+      const updatedMeta: StudySyncMeta = {
+        dirty: isFinalBatch ? changedDuringFlight : true,
+        lastFingerprint: isFinalBatch ? fingerprint : currentMeta.lastFingerprint,
         lastSyncedAt: Date.now(),
         lastTarget: endpoint,
-      });
+        syncedAttemptIdsByTarget: nextSyncedByTarget,
+        lastMetaFingerprintByTarget: nextMetaFpByTarget,
+      };
+
+      writeSyncMeta(updatedMeta);
+      meta = updatedMeta;
+    }
+
+    if (!failedOnProbe) {
       return true;
     }
   }
@@ -349,6 +680,7 @@ export function syncStudyHistorySilently(
 
   let targetProgress: StudyProgress;
   let fingerprint: string;
+  let metaFingerprint: string;
   try {
     targetProgress = progress ?? loadStudyProgress();
     if (isEmptyProgress(targetProgress)) {
@@ -357,8 +689,9 @@ export function syncStudyHistorySilently(
 
     const meta = readSyncMeta();
     fingerprint = computeStudyProgressFingerprint(targetProgress);
+    metaFingerprint = computeStudyMetaFingerprint(targetProgress);
 
-    if (!force && !hasUnsyncedChanges(targetProgress, meta, fingerprint)) {
+    if (!force && !hasUnsyncedChanges(targetProgress, meta, fingerprint, metaFingerprint)) {
       return Promise.resolve(false);
     }
 
@@ -378,7 +711,7 @@ export function syncStudyHistorySilently(
     return Promise.resolve(false);
   }
 
-  const promise = executeSyncAttempt(targetProgress, fingerprint)
+  const promise = executeSyncAttempt(targetProgress, fingerprint, metaFingerprint)
     .catch(() => {
       markStudySyncDirty();
       return false;
@@ -408,7 +741,8 @@ export function setupSilentRetryListeners(): () => void {
       if (isEmptyProgress(current)) return;
       const meta = readSyncMeta();
       const fingerprint = computeStudyProgressFingerprint(current);
-      if (!hasUnsyncedChanges(current, meta, fingerprint)) return;
+      const metaFingerprint = computeStudyMetaFingerprint(current);
+      if (!hasUnsyncedChanges(current, meta, fingerprint, metaFingerprint)) return;
       void syncStudyHistorySilently(current, forceOnReconnect ? { force: true } : undefined);
     } catch {
       // Silent by design

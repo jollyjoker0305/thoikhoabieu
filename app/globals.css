@@ -3664,6 +3664,108 @@ a.btn {
   color: #881337;
 }
 
+.history-range-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #f2f8fe;
+  border: 1px solid #d9eaf9;
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #365c7d;
+  font-variant-numeric: tabular-nums;
+}
+
+.history-page-indicator {
+  color: #145a96;
+}
+
+.history-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 6px;
+  border-top: 1px solid #e1effb;
+}
+
+.history-page-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 14px;
+  font-size: 0.9rem;
+  white-space: nowrap;
+  touch-action: manipulation;
+  border: 1.5px solid #cde4f8;
+  background: #eff7ff;
+  color: #145a96;
+}
+
+.history-page-btn:hover:not(:disabled) {
+  background: #dceeff;
+  border-color: #9ecbf2;
+}
+
+.history-page-jumps {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.history-page-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 10px;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+  touch-action: manipulation;
+  border: 1.5px solid #d6e8f8;
+  background: #f8fcff;
+  color: #1c5385;
+}
+
+.history-page-num:hover {
+  background: #e3f1fe;
+  border-color: #9ecbf2;
+}
+
+.history-page-num.is-active {
+  background: #1d7fd4;
+  border-color: #1d7fd4;
+  color: #ffffff;
+}
+
+.history-page-ellipsis {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 24px;
+  min-height: 44px;
+  color: #5d7d96;
+  font-weight: 800;
+}
+
+.history-page-status {
+  font-size: 0.88rem;
+  font-weight: 800;
+  color: #2f577a;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 /* Recent Attempts on /on-tap Hub */
 
 .recent-attempts-card {
@@ -3981,6 +4083,26 @@ a.btn {
 
   .history-card-actions .btn {
     flex: 1 1 auto;
+  }
+
+  .history-pagination {
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .history-page-btn {
+    flex: 1 1 calc(50% - 6px);
+  }
+
+  .history-page-jumps {
+    width: 100%;
+    order: 3;
+  }
+
+  .history-page-status {
+    width: 100%;
+    text-align: center;
+    order: 2;
   }
 
   .history-review-banner {

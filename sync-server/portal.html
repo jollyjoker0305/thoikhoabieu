@@ -642,6 +642,90 @@
       margin-bottom: 8px;
     }
 
+    /* History Pagination */
+    .pagination-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px 14px;
+      margin-top: 14px;
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, #f0f9ff, #e6f4fe);
+      border: 1px solid rgba(2, 132, 199, 0.22);
+    }
+
+    .pagination-info {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--ink-soft);
+    }
+
+    .pagination-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .pagination-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: 0 14px;
+      border-radius: 10px;
+      background: #ffffff;
+      border: 1px solid rgba(2, 132, 199, 0.24);
+      color: var(--primary-hover);
+      font-weight: 800;
+      font-size: 0.88rem;
+      white-space: nowrap;
+    }
+
+    .btn-page {
+      min-height: 44px;
+      padding: 10px 16px;
+      border-radius: 10px;
+      border: 1px solid rgba(2, 132, 199, 0.3);
+      background: #ffffff;
+      color: var(--primary-hover);
+      font-weight: 700;
+      font-size: 0.88rem;
+      white-space: nowrap;
+    }
+
+    .btn-page:hover:not(:disabled) {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--ink);
+    }
+
+    .btn-page:disabled {
+      opacity: 0.48;
+      background: rgba(255, 255, 255, 0.65);
+    }
+
+    @media (max-width: 640px) {
+      .pagination-bar {
+        flex-direction: column;
+        align-items: stretch;
+      }
+
+      .pagination-info {
+        text-align: center;
+      }
+
+      .pagination-controls {
+        justify-content: space-between;
+      }
+
+      .btn-page {
+        flex: 1 1 auto;
+      }
+    }
+
     /* Modal */
     .modal-backdrop {
       position: fixed;
@@ -1118,7 +1202,7 @@
     </section>
 
     <!-- History Table -->
-    <section class="panel">
+    <section id="historyPanel" class="panel">
       <div class="panel-header">
         <div>
           <h2 class="panel-title">📋 Lịch sử làm bài chi tiết</h2>
@@ -1176,6 +1260,8 @@
           </tbody>
         </table>
       </div>
+
+      <nav id="historyPagination" class="pagination-bar hidden" aria-label="Phân trang lịch sử làm bài"></nav>
     </section>
   </div>
 
@@ -1213,6 +1299,7 @@
       ];
 
       const OPTION_LETTERS = ['A', 'B', 'C', 'D'];
+      const HISTORY_PAGE_SIZE = 30;
 
       const state = {
         authenticated: false,
@@ -1223,6 +1310,7 @@
         selectedDeviceId: '',
         editingDeviceId: null,
         migratePanelMountedRole: null,
+        historyPage: 1,
         filters: {
           deviceId: '',
           subjectId: '',
@@ -1247,9 +1335,15 @@
       function clearDashboardData() {
         state.data = null;
         state.editingDeviceId = null;
+        state.historyPage = 1;
         closeModal();
         $('devicesGrid').innerHTML = '';
         $('historyBody').innerHTML = '';
+        const pagEl = $('historyPagination');
+        if (pagEl) {
+          pagEl.innerHTML = '';
+          pagEl.classList.add('hidden');
+        }
       }
 
       function showLoginScreen(message = '') {
@@ -1489,7 +1583,7 @@
         }
 
         btn.disabled = true;
-        showMigrateStatus('info', '🚀 Đang gửi toàn bộ dữ liệu sang máy chủ MC...');
+        showMigrateStatus('info', '🚀 Đang gửi dữ liệu theo từng đợt sang máy chủ MC...');
 
         try {
           const res = await apiFetch('/api/migrate-to-mc', {
@@ -1499,11 +1593,15 @@
           });
           const data = await res.json();
           if (res.ok && data.ok) {
+            const batchesSent = Number(data.batchesSent || 1);
+            const batchNote = batchesSent > 1
+              ? ` (chia thành <b>${escapeHtml(batchesSent)}</b> đợt)`
+              : '';
             const clearedText = data.clearedLocal ? ' • Đã dọn sạch bản tạm trên Jolly.' : '';
             showMigrateStatus(
               'ok',
               `✅ <b>Đẩy dữ liệu thành công sang ${escapeHtml(data.target)}!</b><br>` +
-              `Đã gộp <b>${escapeHtml(data.mergedDevices)}</b> thiết bị, thêm mới <b>${escapeHtml(data.addedAttempts)}</b> lượt làm bài ` +
+              `Đã chuyển <b>${escapeHtml(data.mergedDevices)}</b> thiết bị, thêm mới <b>${escapeHtml(data.addedAttempts)}</b> lượt làm bài${batchNote} ` +
               `(tổng cộng trên MC: <b>${escapeHtml(data.totalAttempts)}</b> lượt). ` +
               `Lúc ${escapeHtml(formatDateTime(data.migratedAt))}.${clearedText}`
             );
@@ -1562,6 +1660,9 @@
           sel.appendChild(opt);
         }
         sel.value = devices.some((d) => d.deviceId === prev) ? prev : '';
+        if (sel.value !== prev) {
+          state.historyPage = 1;
+        }
         state.filters.deviceId = sel.value;
       }
 
@@ -1627,6 +1728,7 @@
             if (e.target.closest('[data-stop-select="true"]')) return;
             const id = card.getAttribute('data-device-card');
             state.filters.deviceId = state.filters.deviceId === id ? '' : id;
+            state.historyPage = 1;
             $('filterDevice').value = state.filters.deviceId;
             renderDevicesGrid(state.data?.devices || []);
             renderHistoryTable();
@@ -1694,6 +1796,49 @@
         });
       }
 
+      function renderHistoryPagination(startNum, endNum, total, page, totalPages) {
+        const nav = $('historyPagination');
+        if (!nav) return;
+        if (total <= 0) {
+          nav.innerHTML = '';
+          nav.classList.add('hidden');
+          return;
+        }
+
+        nav.classList.remove('hidden');
+        nav.innerHTML = `
+          <div class="pagination-info">Hiển thị <b>${startNum}–${endNum}</b> / <b>${total}</b> lượt làm bài</div>
+          <div class="pagination-controls">
+            <button type="button" id="btnHistoryPrev" class="btn btn-page" ${page <= 1 ? 'disabled' : ''}>← Trang trước</button>
+            <span class="pagination-pill">Trang ${page} / ${totalPages}</span>
+            <button type="button" id="btnHistoryNext" class="btn btn-page" ${page >= totalPages ? 'disabled' : ''}>Trang sau →</button>
+          </div>
+        `;
+
+        const scrollHistoryIntoView = () => {
+          const panel = $('historyPanel');
+          if (!panel) return;
+          const rect = panel.getBoundingClientRect();
+          if (rect.top < 0) {
+            panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
+        };
+
+        $('btnHistoryPrev')?.addEventListener('click', () => {
+          if (state.historyPage <= 1) return;
+          state.historyPage -= 1;
+          renderHistoryTable();
+          scrollHistoryIntoView();
+        });
+
+        $('btnHistoryNext')?.addEventListener('click', () => {
+          if (state.historyPage >= totalPages) return;
+          state.historyPage += 1;
+          renderHistoryTable();
+          scrollHistoryIntoView();
+        });
+      }
+
       function renderHistoryTable() {
         const tbody = $('historyBody');
         const devices = state.data?.devices || [];
@@ -1719,9 +1864,11 @@
 
         rows.sort((a, b) => (b.submittedAt || 0) - (a.submittedAt || 0));
 
-        $('historyCountText').textContent = `Hiển thị ${rows.length} lượt làm bài (sắp xếp mới nhất trước).`;
+        const total = rows.length;
 
-        if (!rows.length) {
+        if (!total) {
+          state.historyPage = 1;
+          $('historyCountText').textContent = 'Hiển thị 0 lượt làm bài (sắp xếp mới nhất trước).';
           tbody.innerHTML = `
             <tr>
               <td colspan="7" class="empty-state">
@@ -1730,10 +1877,22 @@
               </td>
             </tr>
           `;
+          renderHistoryPagination(0, 0, 0, 1, 1);
           return;
         }
 
-        tbody.innerHTML = rows.map((row) => {
+        const totalPages = Math.max(1, Math.ceil(total / HISTORY_PAGE_SIZE));
+        if (state.historyPage > totalPages) state.historyPage = totalPages;
+        if (state.historyPage < 1) state.historyPage = 1;
+
+        const startIdx = (state.historyPage - 1) * HISTORY_PAGE_SIZE;
+        const pageRows = rows.slice(startIdx, startIdx + HISTORY_PAGE_SIZE);
+        const startNum = startIdx + 1;
+        const endNum = startIdx + pageRows.length;
+
+        $('historyCountText').textContent = `Hiển thị ${startNum}–${endNum} / ${total} lượt làm bài (sắp xếp mới nhất trước).`;
+
+        tbody.innerHTML = pageRows.map((row) => {
           const subj = subjectMeta(row.subjectId);
           const modeLabel = row.mode === 'sample' ? 'Đề minh họa' : 'Đề ngẫu nhiên';
           const modeCls = row.mode === 'sample' ? 'mode-sample' : 'mode-practice';
@@ -1789,6 +1948,8 @@
             );
           });
         });
+
+        renderHistoryPagination(startNum, endNum, total, state.historyPage, totalPages);
       }
 
       async function openAttemptModal(deviceId, attemptId) {
@@ -2118,6 +2279,7 @@
       $('btnRefresh').addEventListener('click', loadHistory);
       $('btnClearDeviceFilter').addEventListener('click', () => {
         state.filters.deviceId = '';
+        state.historyPage = 1;
         $('filterDevice').value = '';
         renderDevicesGrid(state.data?.devices || []);
         renderHistoryTable();
@@ -2125,27 +2287,32 @@
 
       $('filterDevice').addEventListener('change', (e) => {
         state.filters.deviceId = e.target.value;
+        state.historyPage = 1;
         renderDevicesGrid(state.data?.devices || []);
         renderHistoryTable();
       });
 
       $('filterSubject').addEventListener('change', (e) => {
         state.filters.subjectId = e.target.value;
+        state.historyPage = 1;
         renderHistoryTable();
       });
 
       $('filterMode').addEventListener('change', (e) => {
         state.filters.mode = e.target.value;
+        state.historyPage = 1;
         renderHistoryTable();
       });
 
       $('filterSearch').addEventListener('input', (e) => {
         state.filters.search = e.target.value.trim();
+        state.historyPage = 1;
         renderHistoryTable();
       });
 
       $('btnResetFilters').addEventListener('click', () => {
         state.filters = { deviceId: '', subjectId: '', mode: '', search: '' };
+        state.historyPage = 1;
         $('filterDevice').value = '';
         $('filterSubject').value = '';
         $('filterMode').value = '';
