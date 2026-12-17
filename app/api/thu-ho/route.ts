@@ -1,10 +1,16 @@
 import { NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
 import { THU_HO_STUDENT_MAP, buildThuHoPayload } from '@/lib/thu-ho-data';
-import { loadThuHoState, saveThuHoState } from '@/lib/thu-ho-store';
+import { loadThuHoState, updateThuHoState } from '@/lib/thu-ho-store';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
+export const revalidate = 0;
+
+const NO_CACHE_HEADERS = {
+  'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+  Pragma: 'no-cache',
+};
 
 interface PaymentUpdateInput {
   studentId: string;
@@ -28,7 +34,7 @@ function parseUpdate(item: unknown): PaymentUpdateInput | null {
 export async function GET() {
   const doc = await loadThuHoState();
   return NextResponse.json(buildThuHoPayload(doc), {
-    headers: { 'Cache-Control': 'no-store' },
+    headers: NO_CACHE_HEADERS,
   });
 }
 
@@ -76,35 +82,37 @@ export async function POST(request: Request) {
     updates.push(parsed);
   }
 
-  const now = new Date().toISOString();
-  const doc = await loadThuHoState();
-
-  for (const update of updates) {
-    const prev = doc.payments[update.studentId];
-    const nextNote = update.note !== undefined ? update.note : (prev?.note ?? '');
-    const nextPaidAt = update.paid ? (prev?.paid && prev.paidAt ? prev.paidAt : now) : null;
-    if (update.paid || nextNote) {
-      doc.payments[update.studentId] = {
-        paid: update.paid,
-        paidAt: nextPaidAt,
-        note: nextNote,
-      };
-    } else {
-      delete doc.payments[update.studentId];
-    }
-  }
-
-  doc.updatedAt = now;
-
   try {
-    const storage = await saveThuHoState(doc);
-    return NextResponse.json({
-      ok: true,
-      storage,
-      ...buildThuHoPayload(doc),
+    const { doc, storage } = await updateThuHoState((current) => {
+      const now = new Date().toISOString();
+      for (const update of updates) {
+        const prev = current.payments[update.studentId];
+        const nextNote = update.note !== undefined ? update.note : (prev?.note ?? '');
+        const nextPaidAt = update.paid ? (prev?.paid && prev.paidAt ? prev.paidAt : now) : null;
+        if (update.paid || nextNote) {
+          current.payments[update.studentId] = {
+            paid: update.paid,
+            paidAt: nextPaidAt,
+            note: nextNote,
+          };
+        } else {
+          delete current.payments[update.studentId];
+        }
+      }
+      current.updatedAt = now;
+      return current;
     });
+
+    return NextResponse.json(
+      {
+        ok: true,
+        storage,
+        ...buildThuHoPayload(doc),
+      },
+      { headers: NO_CACHE_HEADERS },
+    );
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Không lưu được dữ liệu.';
-    return NextResponse.json({ error: message }, { status: 500 });
+    return NextResponse.json({ error: message }, { status: 500, headers: NO_CACHE_HEADERS });
   }
 }

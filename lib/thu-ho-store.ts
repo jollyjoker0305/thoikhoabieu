@@ -1,4 +1,5 @@
-import { promises as fs } from 'fs';
+import { randomUUID } from 'crypto';
+import { promises as fs, renameSync } from 'fs';
 import path from 'path';
 import {
   THU_HO_STUDENT_MAP,
@@ -8,9 +9,22 @@ import {
 } from './thu-ho-data';
 
 const FILE = path.join(process.cwd(), 'data', 'thu-ho.json');
-const BLOB_PATH = 'thu-ho.json';
+export const BLOB_PREFIX = 'thu-ho/state-';
+export const LEGACY_BLOB_PATH = 'thu-ho.json';
+const KEEP_BLOB_VERSIONS = 5;
 
 type BlobAccess = 'public' | 'private';
+type BlobAuthAttempt = { token?: string };
+
+interface ListedBlob {
+  pathname: string;
+  url: string;
+  uploadedAt?: Date | string;
+}
+
+let latestMemoryState: ThuHoDoc | null = null;
+let lastWrittenMs = 0;
+let writeQueue: Promise<void> = Promise.resolve();
 
 function envValue(name: string): string | undefined {
   const raw = process.env[name]?.trim();
@@ -42,6 +56,57 @@ function blobConfigured(): boolean {
   return Boolean(blobToken() || envValue('BLOB_STORE_ID'));
 }
 
+function blobAuthAttempts(): BlobAuthAttempt[] {
+  const token = blobToken();
+  return token && envValue('BLOB_STORE_ID') ? [{}, { token }] : [{}];
+}
+
+function parseUpdatedAtMs(value: string | null | undefined): number {
+  if (!value) return 0;
+  const ms = Date.parse(value);
+  return Number.isFinite(ms) && ms > 0 ? ms : 0;
+}
+
+function cloneThuHoDoc(doc: ThuHoDoc): ThuHoDoc {
+  const payments: Record<string, ThuHoPaymentRecord> = {};
+  for (const [studentId, rec] of Object.entries(doc.payments)) {
+    payments[studentId] = {
+      paid: rec.paid,
+      paidAt: rec.paidAt,
+      note: rec.note,
+    };
+  }
+  return {
+    version: 1,
+    updatedAt: doc.updatedAt,
+    payments,
+  };
+}
+
+function isVersionedBlobPathname(pathname: string): boolean {
+  return pathname.startsWith(BLOB_PREFIX) && pathname.endsWith('.json');
+}
+
+function sortBlobsNewestFirst<T extends { pathname: string; uploadedAt?: Date | string }>(blobs: T[]): T[] {
+  return [...blobs].sort((a, b) => {
+    if (a.pathname !== b.pathname) {
+      return a.pathname < b.pathname ? 1 : -1;
+    }
+    const aTime = a.uploadedAt ? new Date(a.uploadedAt).getTime() : 0;
+    const bTime = b.uploadedAt ? new Date(b.uploadedAt).getTime() : 0;
+    return bTime - aTime;
+  });
+}
+
+function withWriteLock<T>(task: () => Promise<T>): Promise<T> {
+  const prev = writeQueue;
+  let release!: () => void;
+  writeQueue = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  return prev.then(task, task).finally(release);
+}
+
 export function parseThuHoDoc(raw: unknown): ThuHoDoc | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const obj = raw as Record<string, unknown>;
@@ -70,15 +135,47 @@ export function parseThuHoDoc(raw: unknown): ThuHoDoc | null {
   };
 }
 
-async function readBlob(): Promise<string | null> {
-  if (!blobConfigured()) return null;
-  const { get } = await import('@vercel/blob');
-  const access = blobAccess();
-  const token = blobToken();
-  const attempts: Array<{ token?: string }> = token && envValue('BLOB_STORE_ID') ? [{}, { token }] : [{}];
+async function listVersionedBlobs(preferredAttempt?: BlobAuthAttempt): Promise<ListedBlob[] | null> {
+  const { list } = await import('@vercel/blob');
+  const attempts = preferredAttempt ? [preferredAttempt] : blobAuthAttempts();
+
   for (const attempt of attempts) {
     try {
-      const result = await get(BLOB_PATH, {
+      const collected: ListedBlob[] = [];
+      let cursor: string | undefined;
+      for (let page = 0; page < 20; page += 1) {
+        const result = await list({
+          prefix: BLOB_PREFIX,
+          limit: 1000,
+          ...(cursor ? { cursor } : {}),
+          ...(attempt.token ? { token: attempt.token } : {}),
+        });
+        for (const blob of result.blobs) {
+          if (isVersionedBlobPathname(blob.pathname)) {
+            collected.push({
+              pathname: blob.pathname,
+              url: blob.url,
+              uploadedAt: blob.uploadedAt,
+            });
+          }
+        }
+        if (!result.hasMore || !result.cursor) break;
+        cursor = result.cursor;
+      }
+      return collected;
+    } catch {
+      // Automatic Vercel login failed; try explicit read-write token next.
+    }
+  }
+  return null;
+}
+
+async function readBlobText(pathname: string, fallbackPublicUrl?: string): Promise<string | null> {
+  const { get } = await import('@vercel/blob');
+  const access = blobAccess();
+  for (const attempt of blobAuthAttempts()) {
+    try {
+      const result = await get(pathname, {
         access,
         useCache: false,
         ...(attempt.token ? { token: attempt.token } : {}),
@@ -87,29 +184,100 @@ async function readBlob(): Promise<string | null> {
         return new Response(result.stream).text();
       }
     } catch {
-      // Automatic Vercel login failed; try explicit read-write token next.
+      // Automatic Vercel login failed or blob not found; try next option.
     }
   }
+
+  if (fallbackPublicUrl && access === 'public') {
+    try {
+      const res = await fetch(fallbackPublicUrl, { cache: 'no-store' });
+      if (res.ok) {
+        return res.text();
+      }
+    } catch {
+      // Fallback fetch failed.
+    }
+  }
+
   return null;
 }
 
-export async function loadThuHoState(): Promise<ThuHoDoc> {
-  if (blobConfigured()) {
-    try {
-      const text = await readBlob();
-      if (text) {
+async function cleanupOldVersionedBlobs(keepPathname: string, workingAttempt: BlobAuthAttempt): Promise<void> {
+  try {
+    const listed = await listVersionedBlobs(workingAttempt);
+    if (!listed || listed.length <= KEEP_BLOB_VERSIONS) return;
+    const sorted = sortBlobsNewestFirst(listed);
+    const oldUrls = sorted
+      .slice(KEEP_BLOB_VERSIONS)
+      .filter((blob) => blob.pathname !== keepPathname)
+      .map((blob) => blob.url);
+    if (oldUrls.length === 0) return;
+    const { del } = await import('@vercel/blob');
+    await del(oldUrls, workingAttempt.token ? { token: workingAttempt.token } : undefined);
+  } catch {
+    // Cleanup is best-effort and must never fail a save.
+  }
+}
+
+async function loadFromBlob(): Promise<ThuHoDoc | null> {
+  const listed = await listVersionedBlobs();
+  if (listed && listed.length > 0) {
+    const sorted = sortBlobsNewestFirst(listed);
+    for (const blob of sorted) {
+      try {
+        const text = await readBlobText(blob.pathname, blob.url);
+        if (!text) continue;
         const parsed = parseThuHoDoc(JSON.parse(text));
         if (parsed) return parsed;
+      } catch {
+        // Try previous version if the newest blob was removed mid-read or unreadable.
+      }
+    }
+  }
+
+  // Seamless one-time fallback to legacy overwritten pathname if no versioned blob exists yet.
+  try {
+    const legacyText = await readBlobText(LEGACY_BLOB_PATH);
+    if (legacyText) {
+      const parsed = parseThuHoDoc(JSON.parse(legacyText));
+      if (parsed) return parsed;
+    }
+  } catch {
+    // No legacy blob yet.
+  }
+
+  return null;
+}
+
+async function loadThuHoStateUnlocked(): Promise<ThuHoDoc> {
+  if (blobConfigured()) {
+    try {
+      const loaded = await loadFromBlob();
+      const loadedMs = loaded ? parseUpdatedAtMs(loaded.updatedAt) : -1;
+      const memMs = latestMemoryState ? parseUpdatedAtMs(latestMemoryState.updatedAt) : -1;
+
+      if (latestMemoryState && memMs > loadedMs) {
+        return cloneThuHoDoc(latestMemoryState);
+      }
+      if (loaded) {
+        latestMemoryState = cloneThuHoDoc(loaded);
+        lastWrittenMs = Math.max(lastWrittenMs, loadedMs);
+        return cloneThuHoDoc(loaded);
       }
     } catch {
-      // No blob yet; fall through to local file then default.
+      if (latestMemoryState) {
+        return cloneThuHoDoc(latestMemoryState);
+      }
     }
   }
 
   try {
     const text = await fs.readFile(FILE, 'utf8');
     const parsed = parseThuHoDoc(JSON.parse(text));
-    if (parsed) return parsed;
+    if (parsed) {
+      lastWrittenMs = Math.max(lastWrittenMs, parseUpdatedAtMs(parsed.updatedAt));
+      return parsed;
+    }
   } catch {
     // No local file yet.
   }
@@ -117,28 +285,44 @@ export async function loadThuHoState(): Promise<ThuHoDoc> {
   return defaultThuHoDoc();
 }
 
-export async function saveThuHoState(doc: ThuHoDoc): Promise<'blob' | 'file'> {
+export async function loadThuHoState(): Promise<ThuHoDoc> {
+  return loadThuHoStateUnlocked();
+}
+
+async function saveThuHoStateUnlocked(doc: ThuHoDoc): Promise<{ doc: ThuHoDoc; storage: 'blob' | 'file' }> {
   const clean = parseThuHoDoc(doc);
   if (!clean) throw new Error('Dữ liệu thu hộ không hợp lệ');
+
+  const prevMs = Math.max(
+    lastWrittenMs,
+    latestMemoryState ? parseUpdatedAtMs(latestMemoryState.updatedAt) : 0,
+  );
+  const requestedMs = parseUpdatedAtMs(clean.updatedAt);
+  const nextMs = Math.max(Date.now(), requestedMs, prevMs + 1);
+  clean.updatedAt = new Date(nextMs).toISOString();
+
   const json = JSON.stringify(clean);
 
   if (blobConfigured()) {
     const { put } = await import('@vercel/blob');
     const access = blobAccess();
-    const token = blobToken();
-    const attempts: Array<{ token?: string }> = token && envValue('BLOB_STORE_ID') ? [{}, { token }] : [{}];
+    const pathname = `${BLOB_PREFIX}${String(nextMs).padStart(15, '0')}-${randomUUID().slice(0, 8)}.json`;
     const details: string[] = [];
-    for (const attempt of attempts) {
+
+    for (const attempt of blobAuthAttempts()) {
       try {
-        await put(BLOB_PATH, json, {
+        await put(pathname, json, {
           access,
           addRandomSuffix: false,
-          allowOverwrite: true,
+          allowOverwrite: false,
           contentType: 'application/json',
           cacheControlMaxAge: 60,
           ...(attempt.token ? { token: attempt.token } : {}),
         });
-        return 'blob';
+        lastWrittenMs = nextMs;
+        latestMemoryState = cloneThuHoDoc(clean);
+        await cleanupOldVersionedBlobs(pathname, attempt);
+        return { doc: cloneThuHoDoc(clean), storage: 'blob' };
       } catch (error) {
         details.push(error instanceof Error ? error.message : 'Không lưu được lên Blob');
       }
@@ -146,13 +330,33 @@ export async function saveThuHoState(doc: ThuHoDoc): Promise<'blob' | 'file'> {
     throw new Error([...new Set(details)].join(' — '));
   }
 
+  const tmpFile = `${FILE}.${process.pid}.${randomUUID().slice(0, 8)}.tmp`;
   try {
     await fs.mkdir(path.dirname(FILE), { recursive: true });
-    await fs.writeFile(FILE, json, 'utf8');
-    return 'file';
+    await fs.writeFile(tmpFile, json, 'utf8');
+    renameSync(tmpFile, FILE);
+    lastWrittenMs = nextMs;
+    latestMemoryState = cloneThuHoDoc(clean);
+    return { doc: cloneThuHoDoc(clean), storage: 'file' };
   } catch {
+    await fs.unlink(tmpFile).catch(() => {});
     throw new Error(
       'Không ghi được dữ liệu thu hộ. Trên Vercel, vào Storage và tạo Blob store rồi redeploy.',
     );
   }
+}
+
+export async function saveThuHoState(doc: ThuHoDoc): Promise<'blob' | 'file'> {
+  const result = await withWriteLock(() => saveThuHoStateUnlocked(doc));
+  return result.storage;
+}
+
+export async function updateThuHoState(
+  mutator: (current: ThuHoDoc) => ThuHoDoc | Promise<ThuHoDoc>,
+): Promise<{ doc: ThuHoDoc; storage: 'blob' | 'file' }> {
+  return withWriteLock(async () => {
+    const current = await loadThuHoStateUnlocked();
+    const next = await mutator(current);
+    return saveThuHoStateUnlocked(next);
+  });
 }

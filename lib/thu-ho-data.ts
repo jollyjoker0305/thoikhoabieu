@@ -213,22 +213,41 @@ export function formatVnd(amount: number): string {
   return Math.round(amount).toLocaleString('vi-VN');
 }
 
-export const THU_HO_STUDENTS: readonly ThuHoStudentDef[] = SHEET_T9.map((name, index) => {
-  const months: ThuHoMonth[] = [9];
-  if (SHEET_T10.has(name)) months.push(10);
-  if (SHEET_T11.has(name)) months.push(11);
-  if (SHEET_T12.has(name)) months.push(12);
-  const monthCount = months.length;
-  return {
-    id: slugifyStudentName(name),
-    stt: index + 1,
-    name,
-    months,
-    monthCount,
-    amount: monthCount * FEE_PER_MONTH,
-    transferContent: formatTransferContent(name),
-  };
-});
+function splitVietnameseName(name: string): { given: string; prefix: string } {
+  const parts = name.trim().split(/\s+/);
+  const given = parts.pop() ?? '';
+  return { given, prefix: parts.join(' ') };
+}
+
+function compareVietnameseNames(a: string, b: string): number {
+  const left = splitVietnameseName(a);
+  const right = splitVietnameseName(b);
+  return (
+    left.given.localeCompare(right.given, 'vi', { sensitivity: 'base' }) ||
+    left.given.localeCompare(right.given, 'vi', { sensitivity: 'variant' }) ||
+    left.prefix.localeCompare(right.prefix, 'vi', { sensitivity: 'base' }) ||
+    left.prefix.localeCompare(right.prefix, 'vi', { sensitivity: 'variant' })
+  );
+}
+
+export const THU_HO_STUDENTS: readonly ThuHoStudentDef[] = [...SHEET_T9]
+  .sort(compareVietnameseNames)
+  .map((name, index) => {
+    const months: ThuHoMonth[] = [9];
+    if (SHEET_T10.has(name)) months.push(10);
+    if (SHEET_T11.has(name)) months.push(11);
+    if (SHEET_T12.has(name)) months.push(12);
+    const monthCount = months.length;
+    return {
+      id: slugifyStudentName(name),
+      stt: index + 1,
+      name,
+      months,
+      monthCount,
+      amount: monthCount * FEE_PER_MONTH,
+      transferContent: formatTransferContent(name),
+    };
+  });
 
 export const THU_HO_STUDENT_MAP: ReadonlyMap<string, ThuHoStudentDef> = new Map(
   THU_HO_STUDENTS.map((student) => [student.id, student]),

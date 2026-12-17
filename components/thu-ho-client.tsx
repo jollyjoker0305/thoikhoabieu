@@ -10,11 +10,44 @@ import {
   normalizeSearch,
   type ThuHoPayload,
   type ThuHoStudent,
+  type ThuHoSummary,
 } from '@/lib/thu-ho-data';
 import { generateEMVQRCode } from '@/lib/vietqr';
 
 type TabId = 'lookup' | 'admin';
 type FilterId = 'all' | 'unpaid' | 'paid';
+
+interface QueuedPaymentUpdate {
+  studentId: string;
+  studentName: string;
+  paid: boolean;
+  note: string;
+  changedPaid: boolean;
+}
+
+function recomputeSummary(students: readonly ThuHoStudent[]): ThuHoSummary {
+  let paidCount = 0;
+  let totalMonths = 0;
+  let totalAmount = 0;
+  let paidAmount = 0;
+  for (const student of students) {
+    totalMonths += student.monthCount;
+    totalAmount += student.amount;
+    if (student.paid) {
+      paidCount += 1;
+      paidAmount += student.amount;
+    }
+  }
+  return {
+    totalStudents: students.length,
+    paidCount,
+    unpaidCount: students.length - paidCount,
+    totalMonths,
+    totalAmount,
+    paidAmount,
+    unpaidAmount: totalAmount - paidAmount,
+  };
+}
 
 function formatPaidDate(iso: string | null): string {
   if (!iso) return '';
@@ -25,6 +58,36 @@ function formatPaidDate(iso: string | null): string {
     month: '2-digit',
     year: 'numeric',
   });
+}
+
+function formatPaidConfirmation(iso: string | null): string {
+  if (!iso) return 'Đã xác nhận đóng';
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return 'Đã xác nhận đóng';
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      hour: '2-digit',
+      minute: '2-digit',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric',
+      hourCycle: 'h23',
+    }).formatToParts(date);
+    const getPart = (type: Intl.DateTimeFormatPartTypes) =>
+      parts.find((p) => p.type === type)?.value ?? '';
+    const hh = getPart('hour');
+    const mm = getPart('minute');
+    const dd = getPart('day');
+    const mo = getPart('month');
+    const yyyy = getPart('year');
+    if (hh && mm && dd && mo && yyyy) {
+      return `Đã xác nhận đóng vào lúc ${hh}:${mm} ngày ${dd}/${mo}/${yyyy}`;
+    }
+  } catch {
+    // Fallback below if timeZone formatting is unavailable.
+  }
+  return 'Đã xác nhận đóng';
 }
 
 function formatMonthsShort(months: readonly number[]): string {
@@ -94,7 +157,11 @@ export function ThuHoClient({
   const [adminQuery, setAdminQuery] = useState('');
   const [filter, setFilter] = useState<FilterId>('all');
   const [noteDrafts, setNoteDrafts] = useState<Record<string, string>>({});
-  const [savingId, setSavingId] = useState<string | null>(null);
+  const [pendingIds, setPendingIds] = useState<Set<string>>(() => new Set());
+  const pendingQueueRef = useRef<Map<string, QueuedPaymentUpdate>>(new Map());
+  const inFlightRef = useRef<Map<string, QueuedPaymentUpdate>>(new Map());
+  const isFlushingRef = useRef(false);
+  const lastConfirmedRef = useRef<ThuHoPayload>(initialData);
 
   // Auth form state
   const [username, setUsername] = useState('');
@@ -126,7 +193,7 @@ export function ThuHoClient({
   // Generate QR client-side whenever selected student changes
   useEffect(() => {
     let cancelled = false;
-    if (!selectedStudent) {
+    if (!selectedStudent || selectedStudent.paid) {
       setQrDataUrl('');
       setQrError('');
       return;
@@ -235,7 +302,9 @@ export function ThuHoClient({
       // Refresh latest state on login
       const fresh = await fetch('/api/thu-ho', { cache: 'no-store' });
       if (fresh.ok) {
-        setData((await fresh.json()) as ThuHoPayload);
+        const payload = (await fresh.json()) as ThuHoPayload;
+        lastConfirmedRef.current = payload;
+        setData(mergeWithPending(payload));
       }
     } catch {
       setLoginError('Lỗi kết nối. Vui lòng thử lại.');
@@ -256,64 +325,168 @@ export function ThuHoClient({
     }
   }
 
-  async function updatePayment(student: ThuHoStudent, nextPaid: boolean, noteOverride?: string) {
-    if (savingId) return;
-    setSavingId(student.id);
-    const noteToSend =
+  function syncPendingIds() {
+    const next = new Set<string>();
+    for (const id of inFlightRef.current.keys()) next.add(id);
+    for (const id of pendingQueueRef.current.keys()) next.add(id);
+    setPendingIds(next);
+  }
+
+  function mergeWithPending(base: ThuHoPayload): ThuHoPayload {
+    if (pendingQueueRef.current.size === 0 && inFlightRef.current.size === 0) {
+      return base;
+    }
+    const optimisticNow = new Date().toISOString();
+    const students = base.students.map((student) => {
+      const override = pendingQueueRef.current.get(student.id) ?? inFlightRef.current.get(student.id);
+      if (!override) return student;
+      return {
+        ...student,
+        paid: override.paid,
+        paidAt: override.paid ? (student.paid && student.paidAt ? student.paidAt : optimisticNow) : null,
+        note: override.note,
+      };
+    });
+    return {
+      ...base,
+      summary: recomputeSummary(students),
+      students,
+    };
+  }
+
+  async function flushPaymentQueue() {
+    if (isFlushingRef.current) return;
+    isFlushingRef.current = true;
+    try {
+      while (pendingQueueRef.current.size > 0) {
+        const batch = Array.from(pendingQueueRef.current.values());
+        pendingQueueRef.current.clear();
+        inFlightRef.current = new Map(batch.map((item) => [item.studentId, item]));
+        syncPendingIds();
+
+        try {
+          const res = await fetch('/api/thu-ho', {
+            method: 'POST',
+            cache: 'no-store',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              updates: batch.map(({ studentId, paid, note }) => ({ studentId, paid, note })),
+            }),
+          });
+          const json = (await res.json().catch(() => ({}))) as Partial<ThuHoPayload> & {
+            ok?: boolean;
+            error?: string;
+          };
+
+          if (res.status === 401) {
+            inFlightRef.current.clear();
+            pendingQueueRef.current.clear();
+            setData(lastConfirmedRef.current);
+            setAdminUser(null);
+            showToast('Phiên đăng nhập đã hết hạn');
+            break;
+          }
+
+          if (!res.ok || !json.ok || !json.students || !json.summary) {
+            inFlightRef.current.clear();
+            setData(mergeWithPending(lastConfirmedRef.current));
+            showToast(json.error || 'Không lưu được thay đổi');
+            continue;
+          }
+
+          inFlightRef.current.clear();
+          const confirmed: ThuHoPayload = {
+            bank: json.bank ?? lastConfirmedRef.current.bank,
+            feePerMonth: json.feePerMonth ?? lastConfirmedRef.current.feePerMonth,
+            updatedAt: json.updatedAt ?? null,
+            summary: json.summary,
+            students: json.students,
+          };
+          lastConfirmedRef.current = confirmed;
+          setData(mergeWithPending(confirmed));
+
+          setNoteDrafts((prev) => {
+            let changed = false;
+            const copy = { ...prev };
+            for (const item of batch) {
+              if (
+                item.studentId in copy &&
+                !pendingQueueRef.current.has(item.studentId) &&
+                copy[item.studentId].trim() === item.note
+              ) {
+                delete copy[item.studentId];
+                changed = true;
+              }
+            }
+            return changed ? copy : prev;
+          });
+
+          if (pendingQueueRef.current.size === 0) {
+            if (batch.length === 1) {
+              const [item] = batch;
+              showToast(
+                item.changedPaid
+                  ? item.paid
+                    ? `Đã đánh dấu: ${item.studentName}`
+                    : `Đã bỏ đánh dấu: ${item.studentName}`
+                  : `Đã lưu ghi chú: ${item.studentName}`,
+              );
+            } else {
+              showToast(`Đã lưu ${batch.length} thay đổi`);
+            }
+          }
+        } catch {
+          inFlightRef.current.clear();
+          setData(mergeWithPending(lastConfirmedRef.current));
+          showToast('Lỗi mạng, chưa lưu được');
+        }
+      }
+    } finally {
+      inFlightRef.current.clear();
+      isFlushingRef.current = false;
+      syncPendingIds();
+    }
+  }
+
+  function updatePayment(student: ThuHoStudent, nextPaid: boolean, noteOverride?: string) {
+    const noteToSend = (
       noteOverride !== undefined
         ? noteOverride
         : noteDrafts[student.id] !== undefined
           ? noteDrafts[student.id]
-          : student.note;
+          : student.note
+    )
+      .trim()
+      .slice(0, 200);
 
-    try {
-      const res = await fetch('/api/thu-ho', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          studentId: student.id,
+    pendingQueueRef.current.set(student.id, {
+      studentId: student.id,
+      studentName: student.name,
+      paid: nextPaid,
+      note: noteToSend,
+      changedPaid: nextPaid !== student.paid,
+    });
+
+    const optimisticNow = new Date().toISOString();
+    setData((prev) => {
+      const nextStudents = prev.students.map((s) => {
+        if (s.id !== student.id) return s;
+        return {
+          ...s,
           paid: nextPaid,
+          paidAt: nextPaid ? (s.paid && s.paidAt ? s.paidAt : optimisticNow) : null,
           note: noteToSend,
-        }),
+        };
       });
-      const json = (await res.json().catch(() => ({}))) as Partial<ThuHoPayload> & {
-        ok?: boolean;
-        error?: string;
+      return {
+        ...prev,
+        summary: recomputeSummary(nextStudents),
+        students: nextStudents,
       };
-      if (res.status === 401) {
-        setAdminUser(null);
-        showToast('Phiên đăng nhập đã hết hạn');
-        return;
-      }
-      if (!res.ok || !json.ok || !json.students || !json.summary) {
-        showToast(json.error || 'Không lưu được thay đổi');
-        return;
-      }
-      setData({
-        bank: json.bank ?? data.bank,
-        feePerMonth: json.feePerMonth ?? data.feePerMonth,
-        updatedAt: json.updatedAt ?? null,
-        summary: json.summary,
-        students: json.students,
-      });
-      setNoteDrafts((prev) => {
-        if (!(student.id in prev)) return prev;
-        const copy = { ...prev };
-        delete copy[student.id];
-        return copy;
-      });
-      showToast(
-        nextPaid !== student.paid
-          ? nextPaid
-            ? `Đã đánh dấu: ${student.name}`
-            : `Đã bỏ đánh dấu: ${student.name}`
-          : `Đã lưu ghi chú: ${student.name}`,
-      );
-    } catch {
-      showToast('Lỗi mạng, chưa lưu được');
-    } finally {
-      setSavingId(null);
-    }
+    });
+
+    syncPendingIds();
+    void flushPaymentQueue();
   }
 
   return (
@@ -485,13 +658,6 @@ export function ThuHoClient({
                     </span>
                   </div>
 
-                  {selectedStudent.paid ? (
-                    <div className="thu-ho-paid-banner">
-                      Cảm ơn phụ huynh! Khoản thu hộ Toán Tiếng Anh của bé đã được xác nhận.
-                      {selectedStudent.note ? ` (${selectedStudent.note})` : ''}
-                    </div>
-                  ) : null}
-
                   <div className="thu-ho-fee-box">
                     <div className="thu-ho-months" aria-label="Các tháng theo học">
                       {THU_HO_MONTHS.map((m) => {
@@ -512,91 +678,113 @@ export function ThuHoClient({
                     </p>
                   </div>
 
-                  <div className="thu-ho-qr-frame">
-                    {qrError ? (
-                      <p className="thu-ho-qr-error">{qrError}</p>
-                    ) : qrDataUrl ? (
-                      <img
-                        src={qrDataUrl}
-                        alt={`Mã VietQR chuyển khoản cho ${selectedStudent.name}`}
-                        width={260}
-                        height={260}
-                        className="thu-ho-qr-img"
-                      />
-                    ) : (
-                      <div className="thu-ho-qr-loading">Đang tạo mã QR...</div>
-                    )}
-                    <span className="thu-ho-qr-caption">
-                      Quét bằng mọi ứng dụng ngân hàng (VietQR / NAPAS 247)
-                    </span>
-                  </div>
-
-                  <dl className="thu-ho-details">
-                    <div className="thu-ho-detail-row">
-                      <div>
-                        <dt>Ngân hàng</dt>
-                        <dd>
-                          {data.bank.shortName} ({data.bank.code})
-                        </dd>
+                  {selectedStudent.paid ? (
+                    <div
+                      className="thu-ho-paid-banner"
+                      role="status"
+                      style={{ padding: '24px 18px', textAlign: 'center' }}
+                    >
+                      <div style={{ fontSize: '1.8rem', lineHeight: 1, marginBottom: '10px' }} aria-hidden="true">
+                        ✓
                       </div>
-                      <button
-                        type="button"
-                        className="btn thu-ho-copy-btn"
-                        onClick={() => handleCopy('bank', data.bank.shortName, 'tên ngân hàng')}
-                      >
-                        {copiedKey === 'bank' ? 'Đã chép!' : 'Sao chép'}
-                      </button>
+                      <p style={{ margin: 0, fontSize: '1.02rem' }}>
+                        {formatPaidConfirmation(selectedStudent.paidAt)}
+                      </p>
+                      {selectedStudent.note ? (
+                        <p style={{ margin: '8px 0 0', fontSize: '0.9rem', fontWeight: 500 }}>
+                          Ghi chú: {selectedStudent.note}
+                        </p>
+                      ) : null}
                     </div>
-
-                    <div className="thu-ho-detail-row">
-                      <div>
-                        <dt>Số tài khoản</dt>
-                        <dd className="thu-ho-mono">{data.bank.account}</dd>
+                  ) : (
+                    <>
+                      <div className="thu-ho-qr-frame">
+                        {qrError ? (
+                          <p className="thu-ho-qr-error">{qrError}</p>
+                        ) : qrDataUrl ? (
+                          <img
+                            src={qrDataUrl}
+                            alt={`Mã VietQR chuyển khoản cho ${selectedStudent.name}`}
+                            width={260}
+                            height={260}
+                            className="thu-ho-qr-img"
+                          />
+                        ) : (
+                          <div className="thu-ho-qr-loading">Đang tạo mã QR...</div>
+                        )}
+                        <span className="thu-ho-qr-caption">
+                          Quét bằng mọi ứng dụng ngân hàng (VietQR / NAPAS 247)
+                        </span>
                       </div>
-                      <button
-                        type="button"
-                        className="btn thu-ho-copy-btn"
-                        onClick={() => handleCopy('acc', data.bank.account, 'số tài khoản')}
-                      >
-                        {copiedKey === 'acc' ? 'Đã chép!' : 'Sao chép'}
-                      </button>
-                    </div>
 
-                    <div className="thu-ho-detail-row">
-                      <div>
-                        <dt>Số tiền</dt>
-                        <dd className="thu-ho-amount">{formatVnd(selectedStudent.amount)} đ</dd>
-                      </div>
-                      <button
-                        type="button"
-                        className="btn thu-ho-copy-btn"
-                        onClick={() =>
-                          handleCopy('amt', String(selectedStudent.amount), 'số tiền')
-                        }
-                      >
-                        {copiedKey === 'amt' ? 'Đã chép!' : 'Sao chép'}
-                      </button>
-                    </div>
+                      <dl className="thu-ho-details">
+                        <div className="thu-ho-detail-row">
+                          <div>
+                            <dt>Ngân hàng</dt>
+                            <dd>
+                              {data.bank.shortName} ({data.bank.code})
+                            </dd>
+                          </div>
+                          <button
+                            type="button"
+                            className="btn thu-ho-copy-btn"
+                            onClick={() => handleCopy('bank', data.bank.shortName, 'tên ngân hàng')}
+                          >
+                            {copiedKey === 'bank' ? 'Đã chép!' : 'Sao chép'}
+                          </button>
+                        </div>
 
-                    <div className="thu-ho-detail-row">
-                      <div>
-                        <dt>Nội dung CK</dt>
-                        <dd className="thu-ho-mono">{selectedStudent.transferContent}</dd>
-                      </div>
-                      <button
-                        type="button"
-                        className="btn thu-ho-copy-btn"
-                        onClick={() =>
-                          handleCopy('des', selectedStudent.transferContent, 'nội dung CK')
-                        }
-                      >
-                        {copiedKey === 'des' ? 'Đã chép!' : 'Sao chép'}
-                      </button>
-                    </div>
-                  </dl>
+                        <div className="thu-ho-detail-row">
+                          <div>
+                            <dt>Số tài khoản</dt>
+                            <dd className="thu-ho-mono">{data.bank.account}</dd>
+                          </div>
+                          <button
+                            type="button"
+                            className="btn thu-ho-copy-btn"
+                            onClick={() => handleCopy('acc', data.bank.account, 'số tài khoản')}
+                          >
+                            {copiedKey === 'acc' ? 'Đã chép!' : 'Sao chép'}
+                          </button>
+                        </div>
+
+                        <div className="thu-ho-detail-row">
+                          <div>
+                            <dt>Số tiền</dt>
+                            <dd className="thu-ho-amount">{formatVnd(selectedStudent.amount)} đ</dd>
+                          </div>
+                          <button
+                            type="button"
+                            className="btn thu-ho-copy-btn"
+                            onClick={() =>
+                              handleCopy('amt', String(selectedStudent.amount), 'số tiền')
+                            }
+                          >
+                            {copiedKey === 'amt' ? 'Đã chép!' : 'Sao chép'}
+                          </button>
+                        </div>
+
+                        <div className="thu-ho-detail-row">
+                          <div>
+                            <dt>Nội dung CK</dt>
+                            <dd className="thu-ho-mono">{selectedStudent.transferContent}</dd>
+                          </div>
+                          <button
+                            type="button"
+                            className="btn thu-ho-copy-btn"
+                            onClick={() =>
+                              handleCopy('des', selectedStudent.transferContent, 'nội dung CK')
+                            }
+                          >
+                            {copiedKey === 'des' ? 'Đã chép!' : 'Sao chép'}
+                          </button>
+                        </div>
+                      </dl>
+                    </>
+                  )}
 
                   <div className="thu-ho-qr-actions">
-                    {qrDataUrl ? (
+                    {!selectedStudent.paid && qrDataUrl ? (
                       <a
                         href={qrDataUrl}
                         download={qrDownloadFilename(selectedStudent)}
@@ -735,7 +923,7 @@ export function ThuHoClient({
                   filteredAdmin.map((student) => {
                     const draft = noteDrafts[student.id] ?? student.note;
                     const noteDirty = draft.trim() !== student.note.trim();
-                    const isSaving = savingId === student.id;
+                    const isSaving = pendingIds.has(student.id);
                     return (
                       <div
                         key={student.id}
@@ -763,7 +951,6 @@ export function ThuHoClient({
                               placeholder="Ghi chú..."
                               maxLength={200}
                               value={draft}
-                              disabled={isSaving}
                               onChange={(e) =>
                                 setNoteDrafts((prev) => ({
                                   ...prev,
@@ -793,8 +980,8 @@ export function ThuHoClient({
                           <button
                             type="button"
                             className={`btn thu-ho-toggle-btn${student.paid ? ' is-paid' : ' btn-primary'}`}
-                            disabled={Boolean(savingId)}
-                            onClick={() => void updatePayment(student, !student.paid)}
+                            aria-busy={isSaving}
+                            onClick={() => updatePayment(student, !student.paid)}
                           >
                             {isSaving
                               ? 'Đang lưu...'
