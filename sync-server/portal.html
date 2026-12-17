@@ -1,0 +1,2169 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lớp 6A01 — Cổng Đồng Bộ Lịch Sử Ôn Tập</title>
+  <style>
+    :root {
+      --bg-top: #c5e7f8;
+      --bg-mid: #e7f5fd;
+      --bg-bot: #f3f8fc;
+      --ink: #17375a;
+      --ink-soft: #4b6a8a;
+      --ink-muted: #6e88a3;
+      --surface: rgba(255, 255, 255, 0.92);
+      --surface-solid: #ffffff;
+      --border: rgba(23, 55, 90, 0.12);
+      --border-strong: rgba(23, 55, 90, 0.22);
+      --primary: #0284c7;
+      --primary-hover: #0369a1;
+      --primary-soft: #e0f2fe;
+      --emerald: #059669;
+      --emerald-soft: #d1fae5;
+      --amber: #d97706;
+      --amber-soft: #fef3c7;
+      --rose: #e11d48;
+      --rose-soft: #ffe4e6;
+      --violet: #7c3aed;
+      --violet-soft: #ede9fe;
+      --shadow-sm: 0 2px 8px rgba(23, 55, 90, 0.06);
+      --shadow-md: 0 10px 28px rgba(23, 55, 90, 0.09);
+      --shadow-lg: 0 20px 56px rgba(15, 23, 42, 0.24);
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      background:
+        radial-gradient(circle at 8% -10%, #ffffff 0 18%, transparent 42%),
+        radial-gradient(circle at 92% 4%, rgba(186, 230, 253, 0.7) 0 20%, transparent 44%),
+        linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 36%, var(--bg-bot) 100%);
+      background-attachment: fixed;
+      line-height: 1.5;
+    }
+
+    button, input, select {
+      font-family: inherit;
+      font-size: inherit;
+    }
+
+    .container {
+      max-width: 1260px;
+      margin: 0 auto;
+      padding: 18px 16px 56px;
+    }
+
+    /* Top bar */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      background: var(--surface);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px 20px;
+      box-shadow: var(--shadow-md);
+      margin-bottom: 18px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .brand-icon {
+      width: 46px;
+      height: 46px;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #0284c7, #38bdf8);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 24px;
+      flex-shrink: 0;
+      box-shadow: 0 6px 16px rgba(2, 132, 199, 0.28);
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      line-height: 1.25;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-sub {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 4px;
+      font-size: 0.85rem;
+      color: var(--ink-soft);
+    }
+
+    .role-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.8rem;
+      border: 1px solid transparent;
+    }
+
+    .role-badge.mc {
+      background: var(--emerald-soft);
+      color: #065f46;
+      border-color: rgba(5, 150, 105, 0.28);
+    }
+
+    .role-badge.jolly {
+      background: var(--amber-soft);
+      color: #92400e;
+      border-color: rgba(217, 119, 6, 0.32);
+    }
+
+    .topbar-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--surface-solid);
+      color: var(--ink);
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+      text-decoration: none;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: #f0f9ff;
+      border-color: rgba(2, 132, 199, 0.35);
+      transform: translateY(-1px);
+    }
+
+    .btn:disabled {
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #0284c7, #0ea5e9);
+      color: #fff;
+      border-color: transparent;
+      box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(135deg, #0369a1, #0284c7);
+      border-color: transparent;
+    }
+
+    .btn-migrate {
+      background: linear-gradient(135deg, #ea580c, #f59e0b);
+      color: #fff;
+      border-color: transparent;
+      box-shadow: 0 6px 16px rgba(234, 88, 12, 0.28);
+      padding: 10px 18px;
+    }
+
+    .btn-migrate:hover:not(:disabled) {
+      background: linear-gradient(135deg, #c2410c, #d97706);
+      border-color: transparent;
+    }
+
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 0.82rem;
+      border-radius: 8px;
+    }
+
+    /* Stats */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    @media (max-width: 900px) {
+      .stats-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 520px) {
+      .stats-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 14px 16px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .stat-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+
+    .stat-label {
+      font-size: 0.8rem;
+      color: var(--ink-soft);
+      font-weight: 600;
+    }
+
+    .stat-value {
+      font-size: 1.45rem;
+      font-weight: 800;
+      line-height: 1.2;
+      margin-top: 2px;
+    }
+
+    .stat-note {
+      font-size: 0.76rem;
+      color: var(--ink-muted);
+      margin-top: 2px;
+    }
+
+    /* Cards / Panels */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px 20px;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 18px;
+    }
+
+    .panel-migrate {
+      background: linear-gradient(135deg, rgba(255, 251, 235, 0.96), rgba(255, 247, 237, 0.95));
+      border: 1.5px solid rgba(234, 88, 12, 0.3);
+      box-shadow: 0 8px 24px rgba(234, 88, 12, 0.1);
+    }
+
+    .panel-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 1.06rem;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-sub {
+      margin: 2px 0 0;
+      font-size: 0.86rem;
+      color: var(--ink-soft);
+    }
+
+    details.migrate-collapse > summary {
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 700;
+      color: var(--ink);
+      user-select: none;
+    }
+
+    details.migrate-collapse > summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details.migrate-collapse[open] > summary {
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .migrate-form {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      gap: 12px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      flex: 1 1 260px;
+    }
+
+    .field label {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--ink-soft);
+    }
+
+    .input, .select {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      background: #fff;
+      color: var(--ink);
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+
+    .input:focus, .select:focus {
+      border-color: var(--primary);
+      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.16);
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.88rem;
+      color: var(--ink);
+      margin-top: 12px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .checkbox-row input {
+      width: 16px;
+      height: 16px;
+      accent-color: #ea580c;
+    }
+
+    .status-banner {
+      margin-top: 12px;
+      padding: 11px 14px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      display: none;
+      line-height: 1.45;
+    }
+
+    .status-banner.show {
+      display: block;
+    }
+
+    .status-banner.ok {
+      background: var(--emerald-soft);
+      color: #065f46;
+      border: 1px solid rgba(5, 150, 105, 0.3);
+    }
+
+    .status-banner.err {
+      background: var(--rose-soft);
+      color: #9f1239;
+      border: 1px solid rgba(225, 29, 72, 0.3);
+    }
+
+    .status-banner.info {
+      background: var(--primary-soft);
+      color: #0c4a6e;
+      border: 1px solid rgba(2, 132, 199, 0.28);
+    }
+
+    /* Devices grid */
+    .devices-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+      gap: 12px;
+    }
+
+    .device-card {
+      background: #fff;
+      border: 1.5px solid var(--border);
+      border-radius: 14px;
+      padding: 13px 14px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+      position: relative;
+    }
+
+    .device-card:hover {
+      border-color: rgba(2, 132, 199, 0.45);
+      box-shadow: 0 6px 18px rgba(2, 132, 199, 0.1);
+      transform: translateY(-1px);
+    }
+
+    .device-card.active {
+      border-color: var(--primary);
+      background: #f0f9ff;
+      box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.16);
+    }
+
+    .device-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .device-name {
+      font-weight: 800;
+      font-size: 0.98rem;
+      word-break: break-word;
+    }
+
+    .device-unnamed {
+      color: var(--ink-muted);
+      font-style: italic;
+      font-weight: 600;
+    }
+
+    .uuid-pill {
+      display: inline-block;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.74rem;
+      background: #eef6fc;
+      color: var(--ink-soft);
+      padding: 2px 7px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+
+    .device-meta {
+      font-size: 0.8rem;
+      color: var(--ink-soft);
+      margin: 6px 0 8px;
+    }
+
+    .device-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .chip {
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      color: var(--ink);
+    }
+
+    .chip-blue {
+      background: var(--primary-soft);
+      color: #0369a1;
+    }
+
+    .chip-green {
+      background: var(--emerald-soft);
+      color: #065f46;
+    }
+
+    .rename-row {
+      display: flex;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .rename-row input {
+      flex: 1;
+      min-width: 0;
+      padding: 5px 8px;
+      font-size: 0.84rem;
+      border-radius: 8px;
+      border: 1px solid var(--primary);
+    }
+
+    /* Filter bar */
+    .filter-bar {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr)) auto;
+      gap: 10px;
+      margin-bottom: 14px;
+      align-items: end;
+    }
+
+    @media (max-width: 920px) {
+      .filter-bar {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 520px) {
+      .filter-bar {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* History Table */
+    .table-wrap {
+      overflow-x: auto;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #fff;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 760px;
+      font-size: 0.9rem;
+    }
+
+    th {
+      text-align: left;
+      padding: 11px 12px;
+      font-size: 0.79rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--ink-soft);
+      background: #f0f8fe;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    td {
+      padding: 11px 12px;
+      border-bottom: 1px solid rgba(23, 55, 90, 0.08);
+      vertical-align: middle;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    tbody tr:hover {
+      background: #f8fcff;
+    }
+
+    .subject-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.82rem;
+      white-space: nowrap;
+    }
+
+    .mode-pill {
+      display: inline-block;
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      margin-top: 3px;
+    }
+
+    .mode-sample {
+      background: #e0f2fe;
+      color: #0369a1;
+    }
+
+    .mode-practice {
+      background: #f3e8ff;
+      color: #6b21a8;
+    }
+
+    .score-badge {
+      display: inline-flex;
+      align-items: baseline;
+      gap: 2px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-weight: 800;
+      font-size: 0.9rem;
+      white-space: nowrap;
+    }
+
+    .score-high { background: var(--emerald-soft); color: #065f46; }
+    .score-good { background: var(--primary-soft); color: #075985; }
+    .score-mid  { background: var(--amber-soft); color: #92400e; }
+    .score-low  { background: var(--rose-soft); color: #9f1239; }
+
+    .breakdown {
+      font-size: 0.8rem;
+      color: var(--ink-soft);
+      white-space: nowrap;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 16px;
+      color: var(--ink-muted);
+    }
+
+    .empty-state-icon {
+      font-size: 36px;
+      margin-bottom: 8px;
+    }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.56);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal {
+      background: #f8fbfe;
+      border-radius: 20px;
+      width: min(960px, 100%);
+      max-height: 90vh;
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow-lg);
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.6);
+    }
+
+    .modal-header {
+      padding: 16px 20px;
+      background: linear-gradient(135deg, #e0f2fe, #f0f9ff);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .modal-title {
+      margin: 0;
+      font-size: 1.12rem;
+      font-weight: 800;
+    }
+
+    .modal-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 6px;
+      font-size: 0.83rem;
+      color: var(--ink-soft);
+      align-items: center;
+    }
+
+    .modal-body {
+      padding: 18px 20px 26px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .q-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 15px 16px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .q-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .q-num {
+      font-weight: 800;
+      font-size: 0.92rem;
+      color: var(--primary);
+    }
+
+    .q-prompt {
+      font-weight: 600;
+      margin-bottom: 10px;
+      white-space: pre-wrap;
+    }
+
+    .passage-box {
+      background: #f1f8fe;
+      border-left: 3px solid var(--primary);
+      padding: 10px 12px;
+      border-radius: 0 10px 10px 0;
+      margin-bottom: 10px;
+      font-size: 0.88rem;
+      white-space: pre-wrap;
+    }
+
+    .passage-title {
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .hl-mark {
+      background: #fef08a;
+      color: #713f12;
+      padding: 0 3px;
+      border-radius: 4px;
+      font-weight: 700;
+    }
+
+    .mcq-options {
+      display: grid;
+      gap: 7px;
+      margin-bottom: 10px;
+    }
+
+    .mcq-opt {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #fafdff;
+      font-size: 0.9rem;
+    }
+
+    .mcq-opt.correct {
+      background: #ecfdf5;
+      border-color: rgba(5, 150, 105, 0.45);
+      color: #065f46;
+      font-weight: 600;
+    }
+
+    .mcq-opt.wrong-pick {
+      background: #fff1f2;
+      border-color: rgba(225, 29, 72, 0.45);
+      color: #9f1239;
+      font-weight: 600;
+    }
+
+    .opt-tag {
+      font-size: 0.76rem;
+      font-weight: 800;
+      white-space: nowrap;
+      padding: 2px 7px;
+      border-radius: 6px;
+    }
+
+    .tag-ok { background: #d1fae5; color: #065f46; }
+    .tag-bad { background: #ffe4e6; color: #9f1239; }
+    .tag-neutral { background: #e2e8f0; color: #334155; }
+
+    .explain-box {
+      background: #f8fafc;
+      border: 1px dashed rgba(23, 55, 90, 0.2);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 0.86rem;
+      color: var(--ink-soft);
+    }
+
+    .tf-list {
+      display: grid;
+      gap: 8px;
+    }
+
+    .tf-row {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 12px;
+      background: #fafdff;
+    }
+
+    .tf-row.ok {
+      border-color: rgba(5, 150, 105, 0.38);
+      background: #f0fdf4;
+    }
+
+    .tf-row.bad {
+      border-color: rgba(225, 29, 72, 0.35);
+      background: #fff1f2;
+    }
+
+    .tf-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 0.9rem;
+    }
+
+    .essay-block {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #f8fbff;
+      font-size: 0.9rem;
+    }
+
+    .essay-block-title {
+      font-size: 0.8rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+      color: var(--ink-soft);
+      margin-bottom: 5px;
+    }
+
+    .essay-text {
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    .essay-photo {
+      margin-top: 6px;
+      max-width: 100%;
+      max-height: 360px;
+      border-radius: 10px;
+      border: 1px solid var(--border-strong);
+      cursor: zoom-in;
+      display: block;
+    }
+
+    .essay-photo.zoomed {
+      max-height: none;
+      cursor: zoom-out;
+    }
+
+    .ai-box {
+      background: linear-gradient(135deg, #f5f3ff, #eef2ff);
+      border: 1px solid rgba(124, 58, 237, 0.24);
+    }
+
+    .ai-improved {
+      background: #ecfdf5;
+      border: 1px solid rgba(5, 150, 105, 0.28);
+    }
+
+    .bullet-list {
+      margin: 4px 0 0;
+      padding-left: 18px;
+      font-size: 0.88rem;
+    }
+
+    .bullet-list li {
+      margin-bottom: 3px;
+    }
+
+    .sample-details {
+      margin-top: 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      background: #fcfdff;
+    }
+
+    .sample-details summary {
+      cursor: pointer;
+      font-weight: 700;
+      font-size: 0.86rem;
+      color: var(--primary);
+    }
+
+    .sample-details .essay-text {
+      margin-top: 8px;
+      font-size: 0.88rem;
+    }
+
+    .muted {
+      color: var(--ink-muted);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Auth / Login screen */
+    .auth-screen {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+    }
+
+    .auth-card {
+      width: min(420px, 100%);
+      background: var(--surface);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 22px;
+      padding: 28px 26px 24px;
+      box-shadow: var(--shadow-lg);
+    }
+
+    .auth-head {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+
+    .auth-head .brand-icon {
+      margin: 0 auto 12px;
+      width: 56px;
+      height: 56px;
+      font-size: 28px;
+      border-radius: 16px;
+    }
+
+    .auth-head h1 {
+      margin: 0;
+      font-size: 1.25rem;
+      line-height: 1.3;
+    }
+
+    .auth-head p {
+      margin: 6px 0 0;
+      font-size: 0.88rem;
+      color: var(--ink-soft);
+    }
+
+    .auth-form {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .auth-submit {
+      width: 100%;
+      padding: 11px 16px;
+      font-size: 0.96rem;
+      margin-top: 2px;
+    }
+
+    .user-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: var(--primary-soft);
+      color: #0369a1;
+      font-weight: 700;
+      font-size: 0.84rem;
+    }
+
+    .btn-logout {
+      border-color: rgba(225, 29, 72, 0.25);
+      color: #be123c;
+    }
+
+    .btn-logout:hover:not(:disabled) {
+      background: var(--rose-soft);
+      border-color: rgba(225, 29, 72, 0.45);
+    }
+  </style>
+</head>
+<body>
+  <!-- Auth Loading Splash -->
+  <div id="authChecking" class="auth-screen">
+    <div class="auth-card" style="text-align:center;">
+      <div class="brand-icon" style="margin:0 auto 12px;" aria-hidden="true">📚</div>
+      <div style="font-weight:700;">Đang kiểm tra phiên đăng nhập...</div>
+    </div>
+  </div>
+
+  <!-- Login View -->
+  <main id="loginView" class="auth-screen hidden" aria-label="Đăng nhập cổng quản trị">
+    <div class="auth-card">
+      <div class="auth-head">
+        <div class="brand-icon" aria-hidden="true">🔐</div>
+        <h1>Lớp 6A01 — Cổng Lịch Sử Ôn Tập</h1>
+        <p>Đăng nhập quản trị để xem lịch sử làm bài và đồng bộ máy chủ.</p>
+        <div style="margin-top:10px;">
+          <span id="loginRoleBadge" class="role-badge mc">🖥️ MC — Máy chính</span>
+        </div>
+      </div>
+
+      <form id="loginForm" class="auth-form" autocomplete="on">
+        <div class="field" style="flex:none;">
+          <label for="loginUsername">Tài khoản</label>
+          <input id="loginUsername" class="input" type="text" name="username" autocomplete="username" placeholder="Nhập tài khoản..." required />
+        </div>
+        <div class="field" style="flex:none;">
+          <label for="loginPassword">Mật khẩu</label>
+          <input id="loginPassword" class="input" type="password" name="password" autocomplete="current-password" placeholder="Nhập mật khẩu..." required />
+        </div>
+        <div id="loginError" class="status-banner err" style="margin-top:0;"></div>
+        <button id="btnLoginSubmit" class="btn btn-primary auth-submit" type="submit">🔐 Đăng nhập</button>
+      </form>
+    </div>
+  </main>
+
+  <!-- Authenticated Dashboard -->
+  <div id="appShell" class="container hidden">
+    <!-- Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">📚</div>
+        <div>
+          <h1>Lớp 6A01 — Lịch Sử Ôn Tập Tự Động</h1>
+          <div class="brand-sub">
+            <span id="roleBadge" class="role-badge mc">⏳ Đang tải...</span>
+            <span id="serverMetaText">Cổng đồng bộ nội bộ</span>
+          </div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <span id="currentUserPill" class="user-pill">👤 ad</span>
+        <button id="btnRefresh" class="btn btn-primary" type="button">🔄 Làm mới</button>
+        <a id="btnExport" class="btn" href="/api/export">⬇️ Xuất JSON</a>
+        <button id="btnLogout" class="btn btn-logout" type="button">🚪 Đăng xuất</button>
+      </div>
+    </header>
+
+    <!-- Stats Cards -->
+    <section class="stats-grid" aria-label="Thống kê nhanh">
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#e0f2fe;color:#0284c7;">📱</div>
+        <div>
+          <div class="stat-label">Số thiết bị</div>
+          <div class="stat-value" id="statDevices">0</div>
+          <div class="stat-note" id="statMastered">0 ý kiến thức đã thuộc</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#ede9fe;color:#7c3aed;">📝</div>
+        <div>
+          <div class="stat-label">Tổng lượt làm bài</div>
+          <div class="stat-value" id="statAttempts">0</div>
+          <div class="stat-note">Lưu trữ không giới hạn</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#d1fae5;color:#059669;">🎯</div>
+        <div>
+          <div class="stat-label">Điểm trung bình</div>
+          <div class="stat-value" id="statAvg">—</div>
+          <div class="stat-note">Quy đổi thang điểm 10</div>
+        </div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-icon" style="background:#fef3c7;color:#d97706;">🕒</div>
+        <div>
+          <div class="stat-label">Lần đồng bộ gần nhất</div>
+          <div class="stat-value" id="statLastSync" style="font-size:1.05rem;">Chưa có</div>
+          <div class="stat-note" id="statLastMigrate"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Migrate to MC Panel (container rendered based on role) -->
+    <section id="migrateMount"></section>
+
+    <!-- Devices Grid -->
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">📱 Danh sách thiết bị đã đồng bộ</h2>
+          <p class="panel-sub">Bấm vào một thiết bị để lọc lịch sử bài làm của thiết bị đó; bấm <b>Đặt tên</b> để gắn nhãn dễ nhớ.</p>
+        </div>
+        <button id="btnClearDeviceFilter" class="btn btn-sm" type="button" style="display:none;">✕ Bỏ lọc thiết bị</button>
+      </div>
+      <div id="devicesGrid" class="devices-grid">
+        <div class="empty-state">Đang tải danh sách thiết bị...</div>
+      </div>
+    </section>
+
+    <!-- History Table -->
+    <section class="panel">
+      <div class="panel-header">
+        <div>
+          <h2 class="panel-title">📋 Lịch sử làm bài chi tiết</h2>
+          <p class="panel-sub" id="historyCountText">Hiển thị tất cả bài làm mới nhất trước.</p>
+        </div>
+      </div>
+
+      <div class="filter-bar">
+        <div class="field">
+          <label for="filterDevice">Thiết bị</label>
+          <select id="filterDevice" class="select">
+            <option value="">Tất cả thiết bị</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="filterSubject">Môn học (9 môn lớp 6)</label>
+          <select id="filterSubject" class="select">
+            <option value="">Tất cả 9 môn</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="filterMode">Chế độ đề</label>
+          <select id="filterMode" class="select">
+            <option value="">Tất cả chế độ</option>
+            <option value="sample">Đề minh họa</option>
+            <option value="practice">Đề ngẫu nhiên</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="filterSearch">Tìm tên đề</label>
+          <input id="filterSearch" class="input" type="text" placeholder="Nhập tên đề thi..." />
+        </div>
+        <div>
+          <button id="btnResetFilters" class="btn" type="button">Đặt lại</button>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Thời gian</th>
+              <th>Thiết bị</th>
+              <th>Môn học</th>
+              <th>Đề thi</th>
+              <th>Điểm</th>
+              <th>TN / TL</th>
+              <th>Chi tiết</th>
+            </tr>
+          </thead>
+          <tbody id="historyBody">
+            <tr>
+              <td colspan="7" class="empty-state">Đang tải dữ liệu...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <!-- Full Attempt Detail Modal -->
+  <div id="attemptModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <div>
+          <h3 id="modalTitle" class="modal-title">Chi tiết bài làm</h3>
+          <div id="modalMeta" class="modal-meta"></div>
+        </div>
+        <button id="btnCloseModal" class="btn btn-sm" type="button" aria-label="Đóng">✕ Đóng</button>
+      </div>
+      <div id="modalBody" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const SUBJECTS = {
+        'cong-nghe': { name: 'Công nghệ 6', shortName: 'Công nghệ', icon: '🍳', accent: '#ea580c', soft: '#fff1e6' },
+        'gdcd':      { name: 'Giáo dục công dân 6', shortName: 'GDCD', icon: '🤝', accent: '#e11d48', soft: '#ffe9ef' },
+        'dia-li':    { name: 'Địa lí 6', shortName: 'Địa lí', icon: '🌍', accent: '#2563eb', soft: '#e8f1ff' },
+        'lich-su':   { name: 'Lịch sử 6', shortName: 'Lịch sử', icon: '🏛️', accent: '#b45309', soft: '#fef4e4' },
+        'khtn':      { name: 'Khoa học tự nhiên 6', shortName: 'KHTN', icon: '🔬', accent: '#0d9488', soft: '#e6faf7' },
+        'tieng-anh': { name: 'Tiếng Anh 6', shortName: 'Tiếng Anh', icon: '🇬🇧', accent: '#16a34a', soft: '#e8faee' },
+        'toan':      { name: 'Toán 6', shortName: 'Toán', icon: '📐', accent: '#7c3aed', soft: '#f2ebff' },
+        'ngu-van':   { name: 'Ngữ văn 6', shortName: 'Ngữ văn', icon: '📖', accent: '#db2777', soft: '#fdebf3' },
+        'tin-hoc':   { name: 'Tin học 6', shortName: 'Tin học', icon: '💻', accent: '#0284c7', soft: '#e5f5ff' }
+      };
+
+      const SUBJECT_ORDER = [
+        'cong-nghe', 'gdcd', 'dia-li', 'lich-su', 'khtn',
+        'tieng-anh', 'toan', 'ngu-van', 'tin-hoc'
+      ];
+
+      const OPTION_LETTERS = ['A', 'B', 'C', 'D'];
+
+      const state = {
+        authenticated: false,
+        username: '',
+        role: 'mc',
+        serverName: 'MC — Máy chính',
+        data: null,
+        selectedDeviceId: '',
+        editingDeviceId: null,
+        migratePanelMountedRole: null,
+        filters: {
+          deviceId: '',
+          subjectId: '',
+          mode: '',
+          search: ''
+        }
+      };
+
+      const $ = (id) => document.getElementById(id);
+
+      function applyRoleBadge(el, role) {
+        if (!el) return;
+        if (role === 'jolly') {
+          el.className = 'role-badge jolly';
+          el.textContent = '💻 Jolly — Máy dự phòng';
+        } else {
+          el.className = 'role-badge mc';
+          el.textContent = '🖥️ MC — Máy chính';
+        }
+      }
+
+      function clearDashboardData() {
+        state.data = null;
+        state.editingDeviceId = null;
+        closeModal();
+        $('devicesGrid').innerHTML = '';
+        $('historyBody').innerHTML = '';
+      }
+
+      function showLoginScreen(message = '') {
+        state.authenticated = false;
+        state.username = '';
+        clearDashboardData();
+        $('authChecking').classList.add('hidden');
+        $('appShell').classList.add('hidden');
+        $('loginView').classList.remove('hidden');
+        applyRoleBadge($('loginRoleBadge'), state.role);
+
+        const errEl = $('loginError');
+        if (message) {
+          errEl.textContent = message;
+          errEl.classList.add('show');
+        } else {
+          errEl.textContent = '';
+          errEl.classList.remove('show');
+        }
+        $('loginPassword').value = '';
+        setTimeout(() => $('loginUsername').focus(), 20);
+      }
+
+      function showDashboardScreen() {
+        $('authChecking').classList.add('hidden');
+        $('loginView').classList.add('hidden');
+        $('appShell').classList.remove('hidden');
+        $('currentUserPill').textContent = `👤 ${state.username || 'ad'}`;
+      }
+
+      async function apiFetch(url, options = {}) {
+        const res = await fetch(url, {
+          credentials: 'same-origin',
+          ...options
+        });
+        if (res.status === 401 && !url.startsWith('/api/auth/')) {
+          showLoginScreen('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+          const err = new Error('UNAUTHORIZED');
+          err.unauthorized = true;
+          throw err;
+        }
+        return res;
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function formatRichText(raw) {
+        let html = escapeHtml(raw);
+        html = html.replace(/\[\[([^\]]+)\]\]/g, '<mark class="hl-mark">$1</mark>');
+        html = html.replace(/__([^_]+)__/g, '<u>$1</u>');
+        return html;
+      }
+
+      function formatDateTime(ts) {
+        if (!ts) return 'Chưa có';
+        const d = new Date(ts);
+        if (Number.isNaN(d.getTime())) return 'Chưa có';
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+      }
+
+      function formatScore(num) {
+        if (num === null || num === undefined || Number.isNaN(Number(num))) return '—';
+        const rounded = Math.round(Number(num) * 100) / 100;
+        return String(rounded);
+      }
+
+      function scoreClass(score, maxScore) {
+        const ratio = maxScore > 0 ? score / maxScore : 0;
+        if (ratio >= 0.8) return 'score-high';
+        if (ratio >= 0.65) return 'score-good';
+        if (ratio >= 0.5) return 'score-mid';
+        return 'score-low';
+      }
+
+      function shortUuid(id) {
+        const s = String(id || '');
+        return s.length > 10 ? `${s.slice(0, 8)}…` : s;
+      }
+
+      function summarizePlatform(info) {
+        if (!info || typeof info !== 'object') return 'Không rõ thiết bị';
+        const ua = String(info.userAgent || '');
+        let os = info.platform || '';
+        if (/iPad/i.test(ua)) os = 'iPad';
+        else if (/iPhone/i.test(ua)) os = 'iPhone';
+        else if (/Android/i.test(ua)) os = 'Android';
+        else if (/Windows/i.test(ua)) os = 'Windows';
+        else if (/Mac OS X|Macintosh/i.test(ua)) os = 'macOS';
+        else if (/Linux/i.test(ua)) os = 'Linux';
+
+        let browser = '';
+        if (/Edg\//i.test(ua)) browser = 'Edge';
+        else if (/Chrome\//i.test(ua) && !/Edg\//i.test(ua)) browser = 'Chrome';
+        else if (/Safari\//i.test(ua) && !/Chrome\//i.test(ua)) browser = 'Safari';
+        else if (/Firefox\//i.test(ua)) browser = 'Firefox';
+
+        const parts = [];
+        if (os) parts.push(browser ? `${os} • ${browser}` : os);
+        if (info.screen) parts.push(info.screen);
+        return parts.join(' • ') || 'Trình duyệt web';
+      }
+
+      function subjectMeta(subjectId) {
+        return SUBJECTS[subjectId] || {
+          name: subjectId || 'Khác',
+          shortName: subjectId || 'Khác',
+          icon: '📘',
+          accent: '#0284c7',
+          soft: '#e0f2fe'
+        };
+      }
+
+      function initSubjectFilter() {
+        const sel = $('filterSubject');
+        for (const id of SUBJECT_ORDER) {
+          const s = SUBJECTS[id];
+          const opt = document.createElement('option');
+          opt.value = id;
+          opt.textContent = `${s.icon} ${s.name}`;
+          sel.appendChild(opt);
+        }
+      }
+
+      function mountMigratePanel(role, migrateTarget) {
+        if (state.migratePanelMountedRole === role) {
+          const input = $('migrateTargetInput');
+          if (input && !input.value) input.value = migrateTarget || 'https://mc.versehub.io';
+          return;
+        }
+        state.migratePanelMountedRole = role;
+        const mount = $('migrateMount');
+        const targetDefault = escapeHtml(migrateTarget || 'https://mc.versehub.io');
+
+        const innerHtml = `
+          <div class="migrate-form">
+            <div class="field">
+              <label for="migrateTargetInput">Địa chỉ máy chủ MC đích (Target URL)</label>
+              <input id="migrateTargetInput" class="input" type="url" value="${targetDefault}" placeholder="https://mc.versehub.io" />
+            </div>
+            <button id="btnCheckMc" class="btn" type="button">🔍 Kiểm tra kết nối MC</button>
+            <button id="btnMigrateToMc" class="btn btn-migrate" type="button">🚀 Đẩy toàn bộ dữ liệu sang MC</button>
+          </div>
+          <label class="checkbox-row">
+            <input id="chkClearAfter" type="checkbox" />
+            <span>Xóa bản tạm trên Jolly sau khi đẩy thành công</span>
+          </label>
+          <div id="migrateStatus" class="status-banner"></div>
+        `;
+
+        if (role === 'jolly') {
+          mount.innerHTML = `
+            <div class="panel panel-migrate">
+              <div class="panel-header">
+                <div>
+                  <h2 class="panel-title">🚀 Đẩy dữ liệu dự phòng từ Jolly sang MC</h2>
+                  <p class="panel-sub">Khi máy MC bật lại, bấm nút bên dưới để gộp toàn bộ lịch sử bài làm sang máy chính (không trùng lặp).</p>
+                </div>
+              </div>
+              ${innerHtml}
+            </div>
+          `;
+        } else {
+          mount.innerHTML = `
+            <div class="panel">
+              <details class="migrate-collapse">
+                <summary>
+                  <span>🔁 Chuyển tiếp dữ liệu sang máy chủ khác (tùy chọn)</span>
+                  <span class="muted" style="font-size:0.82rem;font-weight:600;">Bấm để mở rộng</span>
+                </summary>
+                ${innerHtml}
+              </details>
+            </div>
+          `;
+        }
+
+        $('btnCheckMc').addEventListener('click', handleCheckMc);
+        $('btnMigrateToMc').addEventListener('click', handleMigrateToMc);
+      }
+
+      function showMigrateStatus(kind, htmlMessage) {
+        const el = $('migrateStatus');
+        if (!el) return;
+        el.className = `status-banner show ${kind}`;
+        el.innerHTML = htmlMessage;
+      }
+
+      async function handleCheckMc() {
+        const btn = $('btnCheckMc');
+        const targetUrl = ($('migrateTargetInput')?.value || '').trim();
+        btn.disabled = true;
+        showMigrateStatus('info', '⏳ Đang kiểm tra kết nối tới máy chủ MC...');
+        try {
+          const res = await apiFetch('/api/check-target', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ targetUrl })
+          });
+          const data = await res.json();
+          if (res.ok && data.ok) {
+            const h = data.health || {};
+            const statsNote = h.deviceCount !== undefined
+              ? ` — Hiện có <b>${escapeHtml(h.deviceCount)}</b> thiết bị và <b>${escapeHtml(h.attemptCount ?? 0)}</b> lượt làm bài.`
+              : ' — Máy chủ đang hoạt động.';
+            showMigrateStatus(
+              'ok',
+              `✅ Kết nối thành công tới <b>${escapeHtml(h.serverName || data.target)}</b> (${escapeHtml(data.target)})${statsNote}`
+            );
+          } else {
+            showMigrateStatus('err', `❌ ${escapeHtml(data.error || 'Không thể kết nối tới máy chủ MC.')}`);
+          }
+        } catch (err) {
+          if (err.unauthorized) return;
+          showMigrateStatus('err', `❌ Lỗi kiểm tra kết nối: ${escapeHtml(err.message)}`);
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      async function handleMigrateToMc() {
+        const btn = $('btnMigrateToMc');
+        const targetUrl = ($('migrateTargetInput')?.value || '').trim();
+        const clearAfterMigrate = Boolean($('chkClearAfter')?.checked);
+
+        if (clearAfterMigrate) {
+          const confirmed = window.confirm(
+            'Bạn đã chọn xóa bản tạm trên Jolly sau khi đẩy thành công sang MC. Bạn có chắc muốn tiếp tục?'
+          );
+          if (!confirmed) return;
+        }
+
+        btn.disabled = true;
+        showMigrateStatus('info', '🚀 Đang gửi toàn bộ dữ liệu sang máy chủ MC...');
+
+        try {
+          const res = await apiFetch('/api/migrate-to-mc', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ targetUrl, clearAfterMigrate })
+          });
+          const data = await res.json();
+          if (res.ok && data.ok) {
+            const clearedText = data.clearedLocal ? ' • Đã dọn sạch bản tạm trên Jolly.' : '';
+            showMigrateStatus(
+              'ok',
+              `✅ <b>Đẩy dữ liệu thành công sang ${escapeHtml(data.target)}!</b><br>` +
+              `Đã gộp <b>${escapeHtml(data.mergedDevices)}</b> thiết bị, thêm mới <b>${escapeHtml(data.addedAttempts)}</b> lượt làm bài ` +
+              `(tổng cộng trên MC: <b>${escapeHtml(data.totalAttempts)}</b> lượt). ` +
+              `Lúc ${escapeHtml(formatDateTime(data.migratedAt))}.${clearedText}`
+            );
+            await loadHistory();
+          } else {
+            showMigrateStatus('err', `❌ ${escapeHtml(data.error || 'Đẩy dữ liệu thất bại.')}`);
+          }
+        } catch (err) {
+          if (err.unauthorized) return;
+          showMigrateStatus('err', `❌ Không kết nối được tới máy chủ hiện tại: ${escapeHtml(err.message)}`);
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      function renderHeaderAndStats(data) {
+        const badge = $('roleBadge');
+        if (data.role === 'jolly') {
+          badge.className = 'role-badge jolly';
+          badge.textContent = '💻 Jolly — Máy dự phòng';
+        } else {
+          badge.className = 'role-badge mc';
+          badge.textContent = '🖥️ MC — Máy chính';
+        }
+
+        $('serverMetaText').textContent = data.role === 'jolly'
+          ? 'Dự phòng tự động khi máy MC tắt'
+          : 'Máy chủ lưu trữ chính thức';
+
+        const stats = data.stats || {};
+        $('statDevices').textContent = String(stats.deviceCount ?? 0);
+        $('statMastered').textContent = `${stats.uniqueMasteredCount ?? 0} ý kiến thức đã thuộc`;
+        $('statAttempts').textContent = String(stats.attemptCount ?? 0);
+        $('statAvg').textContent = stats.averageScore !== null && stats.averageScore !== undefined
+          ? `${formatScore(stats.averageScore)} / 10`
+          : '—';
+        $('statLastSync').textContent = stats.lastSyncedAt ? formatDateTime(stats.lastSyncedAt) : 'Chưa có';
+        $('statLastMigrate').textContent = data.lastMigratedAt
+          ? `Đẩy sang MC lần cuối: ${formatDateTime(data.lastMigratedAt)}`
+          : '';
+
+        mountMigratePanel(data.role, data.migrateTarget);
+      }
+
+      function syncDeviceFilterOptions(devices) {
+        const sel = $('filterDevice');
+        const prev = state.filters.deviceId;
+        sel.innerHTML = '<option value="">Tất cả thiết bị</option>';
+        for (const dev of devices) {
+          const opt = document.createElement('option');
+          opt.value = dev.deviceId;
+          const label = dev.nickname
+            ? `${dev.nickname} (${shortUuid(dev.deviceId)})`
+            : `Thiết bị ${shortUuid(dev.deviceId)}`;
+          opt.textContent = `${label} — ${dev.attemptCount} bài`;
+          sel.appendChild(opt);
+        }
+        sel.value = devices.some((d) => d.deviceId === prev) ? prev : '';
+        state.filters.deviceId = sel.value;
+      }
+
+      function renderDevicesGrid(devices) {
+        const grid = $('devicesGrid');
+        const clearBtn = $('btnClearDeviceFilter');
+        clearBtn.style.display = state.filters.deviceId ? 'inline-flex' : 'none';
+
+        if (!devices.length) {
+          grid.innerHTML = `
+            <div class="empty-state" style="grid-column:1/-1;">
+              <div class="empty-state-icon">📭</div>
+              <div>Chưa có thiết bị nào đồng bộ lịch sử lên máy chủ này.</div>
+            </div>
+          `;
+          return;
+        }
+
+        grid.innerHTML = devices.map((dev) => {
+          const isActive = state.filters.deviceId === dev.deviceId;
+          const isEditing = state.editingDeviceId === dev.deviceId;
+          const displayName = dev.nickname
+            ? `<span class="device-name">${escapeHtml(dev.nickname)}</span>`
+            : `<span class="device-name device-unnamed">Thiết bị chưa đặt tên</span>`;
+
+          const renameBlock = isEditing
+            ? `
+              <div class="rename-row" data-stop-select="true">
+                <input type="text" class="js-rename-input" value="${escapeHtml(dev.nickname || '')}" placeholder="VD: iPad của Minh, Máy tính ở nhà..." maxlength="80" />
+                <button type="button" class="btn btn-sm btn-primary js-rename-save" data-device-id="${escapeHtml(dev.deviceId)}">Lưu</button>
+                <button type="button" class="btn btn-sm js-rename-cancel">Hủy</button>
+              </div>
+            `
+            : '';
+
+          return `
+            <div class="device-card ${isActive ? 'active' : ''}" data-device-card="${escapeHtml(dev.deviceId)}">
+              <div class="device-top">
+                <div>
+                  ${displayName}
+                  <div style="margin-top:3px;">
+                    <span class="uuid-pill" title="${escapeHtml(dev.deviceId)}">ID: ${escapeHtml(shortUuid(dev.deviceId))}</span>
+                  </div>
+                </div>
+                <button type="button" class="btn btn-sm js-rename-open" data-device-id="${escapeHtml(dev.deviceId)}" data-stop-select="true">✏️ Đặt tên</button>
+              </div>
+              <div class="device-meta">
+                ${escapeHtml(summarizePlatform(dev.deviceInfo))}<br>
+                Đồng bộ gần nhất: ${escapeHtml(formatDateTime(dev.lastSeenAt))}
+              </div>
+              <div class="device-chips">
+                <span class="chip chip-blue">📝 ${escapeHtml(dev.attemptCount)} bài</span>
+                <span class="chip chip-green">⭐ ${escapeHtml(dev.masteredCount)} ý thuộc</span>
+                ${dev.averageScore !== null ? `<span class="chip">TB: ${escapeHtml(formatScore(dev.averageScore))}</span>` : ''}
+              </div>
+              ${renameBlock}
+            </div>
+          `;
+        }).join('');
+
+        grid.querySelectorAll('[data-device-card]').forEach((card) => {
+          card.addEventListener('click', (e) => {
+            if (e.target.closest('[data-stop-select="true"]')) return;
+            const id = card.getAttribute('data-device-card');
+            state.filters.deviceId = state.filters.deviceId === id ? '' : id;
+            $('filterDevice').value = state.filters.deviceId;
+            renderDevicesGrid(state.data?.devices || []);
+            renderHistoryTable();
+          });
+        });
+
+        grid.querySelectorAll('.js-rename-open').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            state.editingDeviceId = btn.getAttribute('data-device-id');
+            renderDevicesGrid(state.data?.devices || []);
+            const input = grid.querySelector('.js-rename-input');
+            if (input) {
+              input.focus();
+              input.select();
+            }
+          });
+        });
+
+        grid.querySelectorAll('.js-rename-cancel').forEach((btn) => {
+          btn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            state.editingDeviceId = null;
+            renderDevicesGrid(state.data?.devices || []);
+          });
+        });
+
+        grid.querySelectorAll('.js-rename-save').forEach((btn) => {
+          btn.addEventListener('click', async (e) => {
+            e.stopPropagation();
+            const deviceId = btn.getAttribute('data-device-id');
+            const input = btn.parentElement.querySelector('.js-rename-input');
+            const nickname = input ? input.value.trim() : '';
+            btn.disabled = true;
+            try {
+              const res = await apiFetch('/api/device-label', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ deviceId, nickname })
+              });
+              if (res.ok) {
+                state.editingDeviceId = null;
+                await loadHistory();
+              } else {
+                const err = await res.json().catch(() => ({}));
+                alert(err.error || 'Không thể lưu tên thiết bị.');
+                btn.disabled = false;
+              }
+            } catch (err) {
+              if (err.unauthorized) return;
+              alert('Lỗi mạng khi lưu tên thiết bị.');
+              btn.disabled = false;
+            }
+          });
+        });
+
+        grid.querySelectorAll('.js-rename-input').forEach((input) => {
+          input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+              input.parentElement.querySelector('.js-rename-save')?.click();
+            } else if (e.key === 'Escape') {
+              input.parentElement.querySelector('.js-rename-cancel')?.click();
+            }
+          });
+        });
+      }
+
+      function renderHistoryTable() {
+        const tbody = $('historyBody');
+        const devices = state.data?.devices || [];
+        const rows = [];
+
+        for (const dev of devices) {
+          if (state.filters.deviceId && dev.deviceId !== state.filters.deviceId) continue;
+          for (const att of dev.attempts || []) {
+            if (state.filters.subjectId && att.subjectId !== state.filters.subjectId) continue;
+            if (state.filters.mode && att.mode !== state.filters.mode) continue;
+            if (state.filters.search) {
+              const q = state.filters.search.toLowerCase();
+              const hay = `${att.examTitle || ''} ${dev.nickname || ''} ${subjectMeta(att.subjectId).name}`.toLowerCase();
+              if (!hay.includes(q)) continue;
+            }
+            rows.push({
+              ...att,
+              deviceId: dev.deviceId,
+              deviceNickname: dev.nickname || ''
+            });
+          }
+        }
+
+        rows.sort((a, b) => (b.submittedAt || 0) - (a.submittedAt || 0));
+
+        $('historyCountText').textContent = `Hiển thị ${rows.length} lượt làm bài (sắp xếp mới nhất trước).`;
+
+        if (!rows.length) {
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="7" class="empty-state">
+                <div class="empty-state-icon">🔍</div>
+                <div>Không tìm thấy bài làm nào khớp bộ lọc hiện tại.</div>
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        tbody.innerHTML = rows.map((row) => {
+          const subj = subjectMeta(row.subjectId);
+          const modeLabel = row.mode === 'sample' ? 'Đề minh họa' : 'Đề ngẫu nhiên';
+          const modeCls = row.mode === 'sample' ? 'mode-sample' : 'mode-practice';
+          const devLabel = row.deviceNickname
+            ? `<b>${escapeHtml(row.deviceNickname)}</b><div class="muted" style="font-size:0.76rem;">${escapeHtml(shortUuid(row.deviceId))}</div>`
+            : `<span class="uuid-pill">${escapeHtml(shortUuid(row.deviceId))}</span>`;
+
+          const objPart = row.objectiveMax > 0
+            ? `TN: <b>${formatScore(row.objectiveScore)}</b>/${formatScore(row.objectiveMax)}`
+            : 'TN: —';
+          const essayPart = row.essayMax > 0
+            ? `TL: <b>${formatScore(row.essayScore)}</b>/${formatScore(row.essayMax)}`
+            : 'TL: —';
+
+          return `
+            <tr>
+              <td style="white-space:nowrap;">${escapeHtml(formatDateTime(row.submittedAt))}</td>
+              <td>${devLabel}</td>
+              <td>
+                <span class="subject-pill" style="background:${subj.soft};color:${subj.accent};">
+                  ${subj.icon} ${escapeHtml(subj.shortName)}
+                </span>
+              </td>
+              <td>
+                <div style="font-weight:700;">${escapeHtml(row.examTitle)}</div>
+                <div>
+                  <span class="mode-pill ${modeCls}">${modeLabel}</span>
+                  ${row.hasEssayImages ? '<span class="mode-pill" style="background:#fef3c7;color:#92400e;">📷 Có ảnh bài làm</span>' : ''}
+                </div>
+              </td>
+              <td>
+                <span class="score-badge ${scoreClass(row.score, row.maxScore)}">
+                  ${formatScore(row.score)} / ${formatScore(row.maxScore)}
+                </span>
+              </td>
+              <td class="breakdown">${objPart}<br>${essayPart}</td>
+              <td>
+                <button type="button" class="btn btn-sm btn-primary js-view-attempt"
+                  data-device-id="${escapeHtml(row.deviceId)}"
+                  data-attempt-id="${escapeHtml(row.id)}">
+                  Xem chi tiết
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        tbody.querySelectorAll('.js-view-attempt').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            openAttemptModal(
+              btn.getAttribute('data-device-id'),
+              btn.getAttribute('data-attempt-id')
+            );
+          });
+        });
+      }
+
+      async function openAttemptModal(deviceId, attemptId) {
+        const backdrop = $('attemptModal');
+        const titleEl = $('modalTitle');
+        const metaEl = $('modalMeta');
+        const bodyEl = $('modalBody');
+
+        titleEl.textContent = 'Đang tải chi tiết bài làm...';
+        metaEl.innerHTML = '';
+        bodyEl.innerHTML = '<div class="empty-state">⏳ Đang tải toàn bộ câu hỏi và bài chấm...</div>';
+        backdrop.classList.add('open');
+
+        try {
+          const url = `/api/attempt?deviceId=${encodeURIComponent(deviceId)}&attemptId=${encodeURIComponent(attemptId)}`;
+          const res = await apiFetch(url);
+          const data = await res.json();
+          if (!res.ok || !data.ok) {
+            bodyEl.innerHTML = `<div class="status-banner show err">❌ ${escapeHtml(data.error || 'Không tải được chi tiết bài làm.')}</div>`;
+            return;
+          }
+          renderAttemptModalContent(data);
+        } catch (err) {
+          if (err.unauthorized) return;
+          bodyEl.innerHTML = `<div class="status-banner show err">❌ Lỗi kết nối: ${escapeHtml(err.message)}</div>`;
+        }
+      }
+
+      function renderAttemptModalContent(attempt) {
+        const subj = subjectMeta(attempt.subjectId);
+        const modeLabel = attempt.mode === 'sample' ? 'Đề minh họa' : 'Đề ngẫu nhiên';
+        const deviceLabel = attempt.deviceNickname
+          ? `${attempt.deviceNickname} (${shortUuid(attempt.deviceId)})`
+          : shortUuid(attempt.deviceId);
+
+        $('modalTitle').textContent = attempt.examTitle || 'Chi tiết bài làm';
+        $('modalMeta').innerHTML = `
+          <span class="subject-pill" style="background:${subj.soft};color:${subj.accent};">${subj.icon} ${escapeHtml(subj.name)}</span>
+          <span class="mode-pill ${attempt.mode === 'sample' ? 'mode-sample' : 'mode-practice'}">${modeLabel}</span>
+          <span class="score-badge ${scoreClass(attempt.score, attempt.maxScore)}">${formatScore(attempt.score)} / ${formatScore(attempt.maxScore)} điểm</span>
+          <span>TN: <b>${formatScore(attempt.objectiveScore)}/${formatScore(attempt.objectiveMax)}</b> • TL: <b>${formatScore(attempt.essayScore)}/${formatScore(attempt.essayMax)}</b></span>
+          <span>📱 ${escapeHtml(deviceLabel)}</span>
+          <span>🕒 ${escapeHtml(formatDateTime(attempt.submittedAt))}</span>
+        `;
+
+        const questions = attempt.examSnapshot?.questions || [];
+        if (!questions.length) {
+          $('modalBody').innerHTML = '<div class="empty-state">Không có dữ liệu câu hỏi (examSnapshot) cho lượt làm bài này.</div>';
+          return;
+        }
+
+        const mcqAnswers = attempt.mcqAnswers || {};
+        const tfAnswers = attempt.tfAnswers || {};
+        const essayAnswers = attempt.essayAnswers || {};
+        const essayGrades = attempt.essayGrades || {};
+        const essayImages = attempt.essayImages || {};
+
+        $('modalBody').innerHTML = questions.map((q, idx) => {
+          const num = idx + 1;
+          const passageHtml = q.passage && q.passage.content
+            ? `<div class="passage-box">${q.passage.title ? `<div class="passage-title">${escapeHtml(q.passage.title)}</div>` : ''}<div>${formatRichText(q.passage.content)}</div></div>`
+            : '';
+
+          if (q.kind === 'mcq') {
+            const picked = mcqAnswers[q.id];
+            const isCorrect = picked === q.answerIndex;
+            const statusTag = picked === undefined || picked === null
+              ? '<span class="opt-tag tag-neutral">Bỏ trống</span>'
+              : isCorrect
+                ? `<span class="opt-tag tag-ok">✓ Đúng (+${formatScore(q.points)}đ)</span>`
+                : '<span class="opt-tag tag-bad">✗ Chưa đúng (0đ)</span>';
+
+            const optsHtml = (q.options || []).map((optText, oi) => {
+              const isAns = oi === q.answerIndex;
+              const isPick = oi === picked;
+              let cls = 'mcq-opt';
+              let tag = '';
+              if (isAns) {
+                cls += ' correct';
+                tag = isPick
+                  ? '<span class="opt-tag tag-ok">✓ Học sinh chọn • Đúng</span>'
+                  : '<span class="opt-tag tag-ok">✓ Đáp án đúng</span>';
+              } else if (isPick) {
+                cls += ' wrong-pick';
+                tag = '<span class="opt-tag tag-bad">✗ Học sinh chọn</span>';
+              }
+              return `
+                <div class="${cls}">
+                  <div><b>${OPTION_LETTERS[oi] || oi}.</b> ${formatRichText(optText)}</div>
+                  ${tag}
+                </div>
+              `;
+            }).join('');
+
+            return `
+              <article class="q-card">
+                <div class="q-head">
+                  <span class="q-num">Câu ${num} • Trắc nghiệm (${formatScore(q.points)} điểm)</span>
+                  ${statusTag}
+                </div>
+                ${passageHtml}
+                <div class="q-prompt">${formatRichText(q.prompt)}</div>
+                <div class="mcq-options">${optsHtml}</div>
+                ${q.explanation ? `<div class="explain-box"><b>💡 Giải thích:</b> ${formatRichText(q.explanation)}</div>` : ''}
+              </article>
+            `;
+          }
+
+          if (q.kind === 'true-false') {
+            const statements = q.statements || [];
+            const rightCount = statements.filter((st) => tfAnswers[`${q.id}:${st.id}`] === st.answer).length;
+            const earned = rightCount * (q.pointsPerStatement || 0);
+            const maxPts = statements.length * (q.pointsPerStatement || 0);
+
+            const stHtml = statements.map((st, si) => {
+              const val = tfAnswers[`${q.id}:${st.id}`];
+              const ok = val === st.answer;
+              const studentText = val === true ? 'Đúng' : val === false ? 'Sai' : 'Bỏ trống';
+              const correctText = st.answer ? 'Đúng' : 'Sai';
+              return `
+                <div class="tf-row ${ok ? 'ok' : 'bad'}">
+                  <div class="tf-top">
+                    <div><b>${String.fromCharCode(97 + si)})</b> ${formatRichText(st.text)}</div>
+                    <span class="opt-tag ${ok ? 'tag-ok' : 'tag-bad'}">
+                      HS: ${studentText} • Đáp án: ${correctText}
+                    </span>
+                  </div>
+                  ${st.explanation ? `<div style="margin-top:5px;font-size:0.83rem;color:var(--ink-soft);">💡 ${formatRichText(st.explanation)}</div>` : ''}
+                </div>
+              `;
+            }).join('');
+
+            return `
+              <article class="q-card">
+                <div class="q-head">
+                  <span class="q-num">Câu ${num} • Đúng / Sai (${formatScore(maxPts)} điểm)</span>
+                  <span class="opt-tag ${rightCount === statements.length ? 'tag-ok' : 'tag-bad'}">
+                    Đúng ${rightCount}/${statements.length} ý (+${formatScore(earned)}đ)
+                  </span>
+                </div>
+                ${passageHtml}
+                <div class="q-prompt">${formatRichText(q.prompt)}</div>
+                <div class="tf-list">${stHtml}</div>
+              </article>
+            `;
+          }
+
+          // Essay question
+          const answerText = essayAnswers[q.id] || '';
+          const photoUrl = essayImages[q.id];
+          const safePhoto = typeof photoUrl === 'string' && photoUrl.startsWith('data:image/') ? photoUrl : null;
+          const grade = essayGrades[q.id];
+          const earned = grade ? grade.score : 0;
+          const maxPts = grade ? grade.maxScore : q.points;
+          const methodBadge = grade
+            ? (grade.method === 'ai'
+                ? `🤖 AI chấm${grade.provider ? ` (${grade.provider})` : ''}`
+                : '🔑 Chấm từ khóa')
+            : 'Chưa chấm';
+
+          const strengthsHtml = grade?.strengths?.length
+            ? `<div style="margin-top:8px;"><b style="color:#065f46;">✅ Điểm làm tốt:</b><ul class="bullet-list">${grade.strengths.map((s) => `<li>${escapeHtml(s)}</li>`).join('')}</ul></div>`
+            : '';
+
+          const missingHtml = grade?.missingIdeas?.length
+            ? `<div style="margin-top:8px;"><b style="color:#b45309;">⚠️ Ý còn thiếu / cần bổ sung:</b><ul class="bullet-list">${grade.missingIdeas.map((s) => `<li>${escapeHtml(s)}</li>`).join('')}</ul></div>`
+            : '';
+
+          return `
+            <article class="q-card">
+              <div class="q-head">
+                <span class="q-num">Câu ${num} • Tự luận${q.tag ? ` (${escapeHtml(q.tag)})` : ''} — ${formatScore(maxPts)} điểm</span>
+                <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                  <span class="opt-tag tag-neutral">${escapeHtml(methodBadge)}</span>
+                  <span class="score-badge ${scoreClass(earned, maxPts)}" style="font-size:0.82rem;padding:3px 9px;">
+                    ${formatScore(earned)} / ${formatScore(maxPts)}đ
+                  </span>
+                </div>
+              </div>
+              ${passageHtml}
+              <div class="q-prompt">${formatRichText(q.prompt)}</div>
+
+              <div class="essay-block">
+                <div class="essay-block-title">✍️ Bài làm của học sinh</div>
+                <div class="essay-text">${answerText ? escapeHtml(answerText) : '<span class="muted">(Không nhập văn bản)</span>'}</div>
+                ${safePhoto ? `<div style="margin-top:10px;"><div class="essay-block-title">📷 Ảnh bài viết tay (bấm để phóng to/thu nhỏ)</div><img class="essay-photo js-zoom-photo" src="${escapeHtml(safePhoto)}" alt="Ảnh bài làm tự luận" /></div>` : ''}
+              </div>
+
+              ${grade?.recognizedText ? `
+                <div class="essay-block ai-box">
+                  <div class="essay-block-title">📝 Nội dung AI đọc được từ ảnh bài làm</div>
+                  <div class="essay-text">${escapeHtml(grade.recognizedText)}</div>
+                </div>
+              ` : ''}
+
+              ${grade ? `
+                <div class="essay-block ai-box">
+                  <div class="essay-block-title">🤖 Nhận xét chấm bài</div>
+                  <div class="essay-text">${escapeHtml(grade.feedback || 'Không có nhận xét.')}</div>
+                  ${strengthsHtml}
+                  ${missingHtml}
+                </div>
+              ` : ''}
+
+              ${grade?.improvedAnswer ? `
+                <div class="essay-block ai-improved">
+                  <div class="essay-block-title">✨ Bài chữa / gợi ý hoàn chỉnh từ AI</div>
+                  <div class="essay-text">${escapeHtml(grade.improvedAnswer)}</div>
+                </div>
+              ` : ''}
+
+              ${q.sampleAnswer ? `
+                <details class="sample-details">
+                  <summary>📖 Xem đáp án mẫu tham khảo</summary>
+                  <div class="essay-text">${formatRichText(q.sampleAnswer)}</div>
+                </details>
+              ` : ''}
+            </article>
+          `;
+        }).join('');
+
+        $('modalBody').querySelectorAll('.js-zoom-photo').forEach((img) => {
+          img.addEventListener('click', () => img.classList.toggle('zoomed'));
+        });
+      }
+
+      function closeModal() {
+        $('attemptModal').classList.remove('open');
+      }
+
+      async function loadHistory() {
+        const refreshBtn = $('btnRefresh');
+        refreshBtn.disabled = true;
+        try {
+          const res = await apiFetch('/api/history', { cache: 'no-store' });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const data = await res.json();
+          state.data = data;
+          renderHeaderAndStats(data);
+          syncDeviceFilterOptions(data.devices || []);
+          renderDevicesGrid(data.devices || []);
+          renderHistoryTable();
+        } catch (err) {
+          if (err.unauthorized) return;
+          $('historyBody').innerHTML = `
+            <tr>
+              <td colspan="7" class="empty-state" style="color:#9f1239;">
+                ❌ Không thể tải dữ liệu từ máy chủ: ${escapeHtml(err.message)}
+              </td>
+            </tr>
+          `;
+        } finally {
+          refreshBtn.disabled = false;
+        }
+      }
+
+      async function handleLoginSubmit(e) {
+        e.preventDefault();
+        const btn = $('btnLoginSubmit');
+        const errEl = $('loginError');
+        const username = $('loginUsername').value.trim();
+        const password = $('loginPassword').value;
+
+        errEl.classList.remove('show');
+        btn.disabled = true;
+
+        try {
+          const res = await fetch('/api/auth/login', {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username, password })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.ok) {
+            errEl.textContent = data.error || 'Sai tài khoản hoặc mật khẩu.';
+            errEl.classList.add('show');
+            $('loginPassword').select();
+            return;
+          }
+          state.authenticated = true;
+          state.username = data.username || username;
+          state.role = data.role || state.role;
+          state.serverName = data.serverName || state.serverName;
+          showDashboardScreen();
+          await loadHistory();
+        } catch (err) {
+          errEl.textContent = `Lỗi kết nối: ${err.message}`;
+          errEl.classList.add('show');
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      async function handleLogout() {
+        try {
+          await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' });
+        } catch {
+          // Ignore network error on logout
+        }
+        showLoginScreen();
+      }
+
+      async function bootstrapAuth() {
+        try {
+          const res = await fetch('/api/auth/me', { credentials: 'same-origin', cache: 'no-store' });
+          const me = await res.json();
+          state.role = me.role || 'mc';
+          state.serverName = me.serverName || state.serverName;
+          if (me.authenticated) {
+            state.authenticated = true;
+            state.username = me.username || 'ad';
+            showDashboardScreen();
+            await loadHistory();
+          } else {
+            showLoginScreen();
+          }
+        } catch (err) {
+          showLoginScreen(`Không thể kiểm tra phiên đăng nhập: ${err.message}`);
+        }
+      }
+
+      // Wire events
+      initSubjectFilter();
+      $('loginForm').addEventListener('submit', handleLoginSubmit);
+      $('btnLogout').addEventListener('click', handleLogout);
+      $('btnRefresh').addEventListener('click', loadHistory);
+      $('btnClearDeviceFilter').addEventListener('click', () => {
+        state.filters.deviceId = '';
+        $('filterDevice').value = '';
+        renderDevicesGrid(state.data?.devices || []);
+        renderHistoryTable();
+      });
+
+      $('filterDevice').addEventListener('change', (e) => {
+        state.filters.deviceId = e.target.value;
+        renderDevicesGrid(state.data?.devices || []);
+        renderHistoryTable();
+      });
+
+      $('filterSubject').addEventListener('change', (e) => {
+        state.filters.subjectId = e.target.value;
+        renderHistoryTable();
+      });
+
+      $('filterMode').addEventListener('change', (e) => {
+        state.filters.mode = e.target.value;
+        renderHistoryTable();
+      });
+
+      $('filterSearch').addEventListener('input', (e) => {
+        state.filters.search = e.target.value.trim();
+        renderHistoryTable();
+      });
+
+      $('btnResetFilters').addEventListener('click', () => {
+        state.filters = { deviceId: '', subjectId: '', mode: '', search: '' };
+        $('filterDevice').value = '';
+        $('filterSubject').value = '';
+        $('filterMode').value = '';
+        $('filterSearch').value = '';
+        renderDevicesGrid(state.data?.devices || []);
+        renderHistoryTable();
+      });
+
+      $('btnCloseModal').addEventListener('click', closeModal);
+      $('attemptModal').addEventListener('click', (e) => {
+        if (e.target === $('attemptModal')) closeModal();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeModal();
+      });
+
+      bootstrapAuth();
+    })();
+  </script>
+</body>
+</html>

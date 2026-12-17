@@ -11,6 +11,7 @@ import {
   loadStudyProgress,
   type StudyProgress,
 } from '@/lib/study-progress';
+import { setupSilentRetryListeners, syncStudyHistorySilently } from '@/lib/study-sync';
 
 function formatScore(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(2).replace(/\.?0+$/, '').replace('.', ',');
@@ -21,7 +22,10 @@ export function StudyHub() {
   const [showSchedule, setShowSchedule] = useState(true);
 
   useEffect(() => {
-    setProgress(loadStudyProgress());
+    const loaded = loadStudyProgress();
+    setProgress(loaded);
+    void syncStudyHistorySilently(loaded);
+    return setupSilentRetryListeners();
   }, []);
 
   const masteredSet = new Set(progress.mastered);

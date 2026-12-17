@@ -5,4 +5,5 @@ out
 .env
 .env*.local
 data/schedule.json
+sync-server/data/
 *.log

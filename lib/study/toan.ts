@@ -916,6 +916,333 @@ export const toanSubject: SubjectStudy = {
           { label: 'Tìm đúng số nguyên âm lớn nhất x = -2', weight: 0.25, keywords: ['-2'] },
         ],
       },
+      {
+        kind: 'essay',
+        id: 'toan-6a01-b1',
+        tag: 'hinh-hoc',
+        prompt:
+          'Sân nhà An có bãi cỏ ABCD bao quanh như hình vẽ (đáy nhỏ AB = 10 m, đáy lớn CD = 40 m, chiều cao 20 m; sân ABEF là hình vuông cạnh 10 m).\na) ABCD là hình gì?\nb) Tính diện tích sân ABEF.\nc) Nếu một túi hạt giống cỏ gieo vừa đủ trên 16 m² đất thì cần bao nhiêu túi hạt giống để gieo hết bãi cỏ?',
+        image: {
+          src: '/on-tap/toan-6a01-bai1.svg',
+          alt: 'Bãi cỏ hình thang cân ABCD (AB = 10 m, CD = 40 m, chiều cao 20 m) bao quanh sân hình vuông ABEF cạnh 10 m',
+        },
+        points: 2,
+        hint: 'Diện tích hình thang cân = (đáy nhỏ + đáy lớn) · chiều cao : 2; diện tích bãi cỏ = S_ABCD − S_ABEF; số túi = S_bãi cỏ : 16.',
+        sampleAnswer:
+          'a) Tứ giác ABCD là [[hình thang cân]].\nb) Diện tích sân hình vuông ABEF là: 10 · 10 = [[100 m²]].\nc) Diện tích cả khu đất hình thang cân ABCD là: (10 + 40) · 20 : 2 = [[500 m²]].\n   Diện tích bãi cỏ là: 500 − 100 = [[400 m²]].\n   Số túi hạt giống cỏ cần để gieo hết bãi cỏ là: 400 : 16 = [[25 túi]].',
+        rubric: [
+          { label: 'Câu a) Nêu đúng ABCD là hình thang cân', weight: 0.5, keywords: ['hinh thang can|thang can'] },
+          { label: 'Câu b) Tính đúng diện tích sân ABEF = 100 m²', weight: 0.5, keywords: ['100'] },
+          { label: 'Câu c) Tính đúng S_ABCD = 500 m² và S_bãi cỏ = 400 m²', weight: 0.5, keywords: ['500', '400'] },
+          { label: 'Câu c) Tính đúng số túi hạt giống = 25 túi', weight: 0.5, keywords: ['25'] },
+        ],
+      },
+      {
+        kind: 'essay',
+        id: 'toan-6a01-b2',
+        tag: 'hinh-hoc',
+        prompt:
+          'Một mảnh đất có hình dạng như hình vẽ (ghép bởi một hình chữ nhật dài 6 m, rộng 3 m và một hình thang vuông ở trên có đáy nhỏ 3 m, phần cạnh ngang dư bên phải 2 m, tổng chiều cao mảnh đất là 5 m).\na) Hãy tính diện tích của mảnh đất.\nb) Người ta cải tạo mảnh đất thành sân chơi bằng cách lát gạch hình vuông cạnh 60 cm. Nếu giá mỗi viên gạch là 45 000 đồng thì cần ít nhất bao nhiêu tiền để mua gạch lát sân?',
+        image: {
+          src: '/on-tap/toan-6a01-bai2.svg',
+          alt: 'Mảnh đất ghép bởi hình chữ nhật 6 m × 3 m và hình thang vuông phía trên (đáy nhỏ 3 m, phần dư cạnh phải 2 m, tổng chiều cao 5 m)',
+        },
+        points: 2,
+        hint: 'Chia mảnh đất thành hình chữ nhật (6 m × 3 m) và hình thang vuông (đáy nhỏ 3 m, đáy lớn 6 − 2 = 4 m, chiều cao 5 − 3 = 2 m). Đổi 60 cm = 0,6 m; chú ý làm tròn lên số viên gạch!',
+        sampleAnswer:
+          'a) Diện tích phần hình chữ nhật là: 6 · 3 = [[18 m²]].\n   Phần hình thang vuông phía trên có đáy lớn là 6 − 2 = 4 m, chiều cao là 5 − 3 = 2 m.\n   Diện tích phần hình thang vuông là: (3 + 4) · 2 : 2 = [[7 m²]].\n   Diện tích của cả mảnh đất là: 18 + 7 = [[25 m²]].\nb) Đổi 60 cm = 0,6 m. Diện tích một viên gạch hình vuông là: 0,6 · 0,6 = [[0,36 m²]].\n   Ta có 25 : 0,36 ≈ 69,44... nên cần mua ít nhất [[70 viên gạch]].\n   Số tiền ít nhất cần để mua gạch lát sân là: 70 · 45 000 = [[3 150 000 đồng]].',
+        rubric: [
+          { label: 'Câu a) Tính đúng diện tích hình chữ nhật = 18 m² và hình thang = 7 m²', weight: 0.5, keywords: ['18', '7'] },
+          { label: 'Câu a) Tính đúng tổng diện tích mảnh đất = 25 m²', weight: 0.5, keywords: ['25'] },
+          { label: 'Câu b) Tính đúng S_gạch = 0,36 m² (3600 cm²) và làm tròn lên ít nhất 70 viên', weight: 0.5, keywords: ['0,36|0.36|3600', '70'] },
+          { label: 'Câu b) Tính đúng số tiền = 3 150 000 đồng', weight: 0.5, keywords: ['3 150 000|3150000|3.150.000'] },
+        ],
+      },
+      {
+        kind: 'essay',
+        id: 'toan-6a01-b3',
+        tag: 'hinh-hoc',
+        prompt:
+          'Trên mảnh đất hình chữ nhật dài 14 m, rộng 12 m, người ta xây sân bóng hình chữ nhật ở giữa và bớt ra phần đường đi xung quanh rộng 1 m như hình vẽ.\na) Tính diện tích mảnh đất hình chữ nhật đó.\nb) Tính diện tích phần đường đi.\nc) Người ta dùng loại gạch chống trượt hình vuông cạnh 50 cm để lát kín phần đường đi (coi mối nối và hao hụt không đáng kể). Hỏi cần bao nhiêu viên gạch?',
+        image: {
+          src: '/on-tap/toan-6a01-bai3.svg',
+          alt: 'Mảnh đất hình chữ nhật 14 m × 12 m có sân bóng ở giữa và đường đi xung quanh rộng 1 m',
+        },
+        points: 2,
+        hint: 'Chiều dài và chiều rộng sân bóng mỗi chiều giảm 2 · 1 = 2 m (còn 12 m và 10 m). Đổi 50 cm = 0,5 m ⇒ diện tích 1 viên gạch = 0,25 m².',
+        sampleAnswer:
+          'a) Diện tích mảnh đất hình chữ nhật là: 14 · 12 = [[168 m²]].\nb) Chiều dài sân bóng là: 14 − 2 · 1 = 12 m; chiều rộng sân bóng là: 12 − 2 · 1 = 10 m.\n   Diện tích sân bóng là: 12 · 10 = [[120 m²]].\n   Diện tích phần đường đi là: 168 − 120 = [[48 m²]].\nc) Đổi 50 cm = 0,5 m. Diện tích một viên gạch là: 0,5 · 0,5 = [[0,25 m²]] (hay 2500 cm²).\n   Số viên gạch cần dùng là: 48 : 0,25 = [[192 viên]].',
+        rubric: [
+          { label: 'Câu a) Diện tích mảnh đất = 168 m²', weight: 0.5, keywords: ['168'] },
+          { label: 'Câu b) Tính đúng diện tích sân bóng = 120 m²', weight: 0.5, keywords: ['120'] },
+          { label: 'Câu b) Tính đúng diện tích phần đường đi = 48 m²', weight: 0.5, keywords: ['48'] },
+          { label: 'Câu c) Tính đúng số viên gạch = 192 viên', weight: 0.5, keywords: ['192'] },
+        ],
+      },
+      {
+        kind: 'essay',
+        id: 'toan-6a01-b4',
+        tag: 'ucln-bcnn',
+        prompt:
+          'Bác An muốn chia đều 84 quả cam, 60 quả táo và 48 quả ổi thành các túi quà như nhau. Hỏi có thể chia được nhiều nhất thành bao nhiêu túi? Khi đó mỗi túi có bao nhiêu quả mỗi loại?',
+        points: 1.5,
+        hint: 'Số túi nhiều nhất là ƯCLN(84, 60, 48). Sau đó chia 84, 60, 48 cho số túi để tìm số quả mỗi loại.',
+        sampleAnswer:
+          '- Gọi số túi quà nhiều nhất có thể chia được là a (a ∈ ℕ*).\n- Vì chia đều 84 quả cam, 60 quả táo và 48 quả ổi vào nhiều túi nhất nên a = [[ƯCLN(84, 60, 48)]].\n- Phân tích ra thừa số nguyên tố: 84 = 2² · 3 · 7; 60 = 2² · 3 · 5; 48 = 2⁴ · 3.\n- Suy ra [[ƯCLN(84, 60, 48) = 2² · 3 = 12]].\n- Vậy có thể chia được nhiều nhất [[12 túi]].\n- Khi đó mỗi túi có: 84 : 12 = [[7 quả cam]], 60 : 12 = [[5 quả táo]] và 48 : 12 = [[4 quả ổi]].',
+        rubric: [
+          { label: 'Lập luận số túi nhiều nhất là ƯCLN(84, 60, 48)', weight: 0.5, keywords: ['ucln|uoc chung lon nhat'] },
+          { label: 'Tính đúng ƯCLN(84, 60, 48) = 12 túi', weight: 0.5, keywords: ['12'] },
+          { label: 'Tính đúng mỗi túi có 7 cam, 5 táo, 4 ổi', weight: 0.5, keywords: ['7', '5', '4'] },
+        ],
+      },
+      {
+        kind: 'essay',
+        id: 'toan-6a01-b5',
+        tag: 'ucln-bcnn',
+        prompt:
+          'Trường Thái Thịnh tổ chức cho học sinh khối 6 đi tham quan bằng ô tô. Nếu xếp 30 hay 40 học sinh lên một xe thì số chỗ ngồi vừa đủ. Tính số học sinh khối 6, biết số học sinh có khoảng từ 400 đến 500 học sinh.',
+        points: 1.5,
+        hint: 'Gọi số học sinh là a (400 ≤ a ≤ 500). Vì xếp 30 hay 40 em mỗi xe đều vừa đủ nên a ∈ BC(30, 40).',
+        sampleAnswer:
+          '- Gọi số học sinh khối 6 của trường là a (a ∈ ℕ*, 400 ≤ a ≤ 500).\n- Vì xếp 30 hay 40 học sinh lên một xe đều vừa đủ nên a ∈ [[BC(30, 40)]].\n- Phân tích: 30 = 2 · 3 · 5; 40 = 2³ · 5 ⇒ [[BCNN(30, 40) = 2³ · 3 · 5 = 120]].\n- Suy ra a ∈ B(120) = {0; 120; 240; 360; 480; 600; ...}.\n- Vì 400 ≤ a ≤ 500 nên [[a = 480]].\n- Vậy khối 6 trường Thái Thịnh có [[480 học sinh]].',
+        rubric: [
+          { label: 'Lập luận số học sinh thuộc BC(30, 40)', weight: 0.5, keywords: ['bc|boi chung'] },
+          { label: 'Tính đúng BCNN(30, 40) = 120', weight: 0.5, keywords: ['bcnn', '120'] },
+          { label: 'Chọn đúng 480 học sinh (trong khoảng 400 đến 500)', weight: 0.5, keywords: ['480'] },
+        ],
+      },
+      {
+        kind: 'essay',
+        id: 'toan-6a01-b6',
+        tag: 'tinh-toan',
+        prompt:
+          'Tính nhanh các tích và biểu thức sau:\na) (−4) · 2 · 6 · 25 · (−7) · 5\nb) (−32) · 125 · (−9) · (−25)\nc) 47 · 69 − 31 · (−47)\nd) (−56) + 8 · (11 + 7)',
+        points: 2,
+        hint: 'a) Nhóm (−4)·25 và 2·5; b) tách −32 = (−8)·4 để ghép với 125 và −25; c) đổi −31·(−47) = +47·31 rồi đặt thừa số chung 47; d) nhân phân phối 8·7 = 56 để triệt tiêu −56.',
+        sampleAnswer:
+          'a) [(−4) · 25] · (2 · 5) · [6 · (−7)] = (−100) · 10 · (−42) = [[42 000]].\nb) [(−8) · 125] · [4 · (−25)] · (−9) = (−1000) · (−100) · (−9) = [[-900 000]].\nc) 47 · 69 + 47 · 31 = 47 · (69 + 31) = 47 · 100 = [[4 700]].\nd) (−56) + 8 · 11 + 8 · 7 = (−56) + 88 + 56 = [(−56) + 56] + 88 = [[88]].',
+        rubric: [
+          { label: 'Câu a) Kết quả = 42 000', weight: 0.5, keywords: ['42000|42 000|42.000'] },
+          { label: 'Câu b) Kết quả = -900 000', weight: 0.5, keywords: ['-900000|-900 000|-900.000'] },
+          { label: 'Câu c) Đặt thừa số chung 47, kết quả = 4 700', weight: 0.5, keywords: ['4700|4 700|4.700'] },
+          { label: 'Câu d) Kết quả = 88', weight: 0.5, keywords: ['88'] },
+        ],
+      },
+      {
+        kind: 'essay',
+        id: 'toan-6a01-b7',
+        tag: 'tinh-toan',
+        prompt:
+          'Tính một cách hợp lí:\na) 44 · (−50) − 50 · 56\nb) 31 · 72 − 31 · 70 − 31 · 2\nc) −67 · (1 − 301) − 301 · 67\nd) (−3879 − 3879 − 3879 − 3879) · (−25)\ne) (−2)⁴ · 289 − 16 · 189\nf) (−8)² · 19 + 19 · (−6)²',
+        points: 2,
+        hint: 'Đặt thừa số chung (câu a, b, e, f); câu c nhân phân phối để triệt tiêu 301·67; câu d viết ngoặc thành 4·(−3879) rồi nhân 4·(−25) = −100; chú ý (−2)⁴ = 16, (−8)² = 64, (−6)² = 36.',
+        sampleAnswer:
+          'a) (−50) · (44 + 56) = (−50) · 100 = [[-5 000]].\nb) 31 · (72 − 70 − 2) = 31 · 0 = [[0]].\nc) −67 + 67 · 301 − 301 · 67 = −67 + 0 = [[-67]].\nd) [4 · (−3879)] · (−25) = (−3879) · [4 · (−25)] = (−3879) · (−100) = [[387 900]].\ne) 16 · 289 − 16 · 189 = 16 · (289 − 189) = 16 · 100 = [[1 600]].\nf) 64 · 19 + 19 · 36 = 19 · (64 + 36) = 19 · 100 = [[1 900]].',
+        rubric: [
+          { label: 'Câu a) -5 000 và câu b) 0', weight: 0.5, keywords: ['-5000|-5 000|-5.000', '= 0|=0'] },
+          { label: 'Câu c) -67', weight: 0.25, keywords: ['-67'] },
+          { label: 'Câu d) 387 900', weight: 0.5, keywords: ['387900|387 900|387.900'] },
+          { label: 'Câu e) 1 600', weight: 0.375, keywords: ['1600|1 600|1.600'] },
+          { label: 'Câu f) 1 900', weight: 0.375, keywords: ['1900|1 900|1.900'] },
+        ],
+      },
+      {
+        kind: 'essay',
+        id: 'toan-6a01-b8',
+        tag: 'tinh-toan',
+        prompt:
+          'Tính nhanh:\na) 45 · (−24) + (−10) · (−12)\nb) (−134) + 51 · 134 + (−134) · 48\nc) (−41) · (59 + 2) + 59 · (41 − 2)\nd) 369 · (−2) − 41 · 82\ne) (135 − 35) · (−37) + 37 · (−42 − 58)',
+        points: 2,
+        hint: 'a) Tách −24 = 2·(−12); b) đặt thừa số chung 134; c) nhân phân phối để triệt tiêu (−41)·59 + 59·41; d) nhận xét 369 = 41·9; e) tính trong ngoặc được 100 và −100.',
+        sampleAnswer:
+          'a) 45 · 2 · (−12) + (−10) · (−12) = (−12) · (90 − 10) = (−12) · 80 = [[-960]].\nb) 134 · (−1 + 51 − 48) = 134 · 2 = [[268]].\nc) (−41) · 59 − 41 · 2 + 59 · 41 − 59 · 2 = [(−41) · 59 + 59 · 41] − 2 · (41 + 59) = 0 − 2 · 100 = [[-200]].\nd) 41 · 9 · (−2) − 41 · 82 = 41 · (−18 − 82) = 41 · (−100) = [[-4 100]].\ne) 100 · (−37) + 37 · (−100) = (−37) · (100 + 100) = (−37) · 200 = [[-7 400]].',
+        rubric: [
+          { label: 'Câu a) -960', weight: 0.4, keywords: ['-960'] },
+          { label: 'Câu b) 268', weight: 0.4, keywords: ['268'] },
+          { label: 'Câu c) -200', weight: 0.4, keywords: ['-200'] },
+          { label: 'Câu d) -4 100', weight: 0.4, keywords: ['-4100|-4 100|-4.100'] },
+          { label: 'Câu e) -7 400', weight: 0.4, keywords: ['-7400|-7 400|-7.400'] },
+        ],
+      },
+      {
+        kind: 'essay',
+        id: 'toan-6a01-b9',
+        tag: 'tinh-toan',
+        prompt: 'Rút gọn các biểu thức sau:\na) a(b − c + d) − ad\nb) a(2 − b + c) + ab − ac',
+        points: 2,
+        hint: 'Áp dụng tính chất phân phối của phép nhân đối với phép cộng/trừ: a(x + y − z) = ax + ay − az, rồi triệt tiêu các số hạng đối nhau.',
+        sampleAnswer:
+          'a) a(b − c + d) − ad = ab − ac + ad − ad = [[ab − ac]] (hay [[a(b − c)]]).\nb) a(2 − b + c) + ab − ac = 2a − ab + ac + ab − ac = (−ab + ab) + (ac − ac) + 2a = [[2a]].',
+        rubric: [
+          { label: 'Câu a) Nhân phân phối và rút gọn đúng được ab - ac hoặc a(b - c)', weight: 1, keywords: ['ab - ac|ab-ac|ab − ac|a(b - c)|a(b-c)|a(b − c)'] },
+          { label: 'Câu b) Nhân phân phối và rút gọn đúng được 2a', weight: 1, keywords: ['2a'] },
+        ],
+      },
+      {
+        kind: 'essay',
+        id: 'toan-6a01-b10',
+        tag: 'tinh-toan',
+        prompt:
+          'Tính giá trị của các biểu thức sau:\na) A = (−75) · (−27) · (−x) với x = −4\nb) B = 1 · 2 · 3 · 4 · 5 · a với a = −10\nc) C = 5a³b⁴ với a = −1, b = 1\nd) D = 9a⁵b² với a = −1, b = 2',
+        points: 2,
+        hint: 'Chú ý dấu khi thay số âm: nếu x = −4 thì −x = 4; (−1) mũ lẻ bằng −1, (−1) mũ chẵn bằng 1.',
+        sampleAnswer:
+          'a) Với x = −4 thì −x = 4 ⇒ A = (−75) · (−27) · 4 = [(−75) · 4] · (−27) = (−300) · (−27) = [[8 100]].\nb) Với a = −10 ⇒ B = 120 · (−10) = [[-1 200]].\nc) Với a = −1, b = 1 ⇒ C = 5 · (−1)³ · 1⁴ = 5 · (−1) · 1 = [[-5]].\nd) Với a = −1, b = 2 ⇒ D = 9 · (−1)⁵ · 2² = 9 · (−1) · 4 = [[-36]].',
+        rubric: [
+          { label: 'Câu a) A = 8 100', weight: 0.5, keywords: ['8100|8 100|8.100'] },
+          { label: 'Câu b) B = -1 200', weight: 0.5, keywords: ['-1200|-1 200|-1.200'] },
+          { label: 'Câu c) C = -5', weight: 0.5, keywords: ['-5'] },
+          { label: 'Câu d) D = -36', weight: 0.5, keywords: ['-36'] },
+        ],
+      },
+      {
+        kind: 'essay',
+        id: 'toan-6a01-b11',
+        tag: 'tinh-toan',
+        prompt:
+          'Tính giá trị của biểu thức:\na) A = ax + ay + bx + by biết a + b = −2, x + y = 17\nb) B = ax − ay + bx − by biết a + b = −7, x − y = −1',
+        points: 2,
+        hint: 'Nhóm hai hạng tử đầu và hai hạng tử sau để đặt thừa số chung a, b rồi tiếp tục đặt thừa số chung (x + y) hoặc (x − y).',
+        sampleAnswer:
+          'a) A = (ax + ay) + (bx + by) = a(x + y) + b(x + y) = [[(a + b)(x + y)]].\n   Thay a + b = −2 và x + y = 17 ta được: A = (−2) · 17 = [[-34]].\nb) B = (ax − ay) + (bx − by) = a(x − y) + b(x − y) = [[(a + b)(x − y)]].\n   Thay a + b = −7 và x − y = −1 ta được: B = (−7) · (−1) = [[7]].',
+        rubric: [
+          { label: 'Câu a) Phân tích A = (a + b)(x + y) và tính đúng A = -34', weight: 1, keywords: ['(a + b)(x + y)|(a+b)(x+y)', '-34|−34'] },
+          { label: 'Câu b) Phân tích B = (a + b)(x - y) và tính đúng B = 7', weight: 1, keywords: ['(a + b)(x - y)|(a+b)(x-y)|(a + b)(x − y)', '= 7|=7|7'] },
+        ],
+      },
+      {
+        kind: 'essay',
+        id: 'toan-6a01-b12',
+        tag: 'tinh-toan',
+        prompt:
+          'So sánh A và B, biết:\nA = 5 · 73 · (−8) · (−9) · (−697) · 11 · (−1)\nB = (−2) · 3942 · 598 · (−3) · (−7) · 87623',
+        points: 2,
+        hint: 'Không cần nhân ra! Hãy đếm số thừa số âm trong mỗi tích (tích các số khác 0 có số chẵn thừa số âm thì dương > 0; có số lẻ thừa số âm thì âm < 0).',
+        sampleAnswer:
+          '- Xét tích A = 5 · 73 · (−8) · (−9) · (−697) · 11 · (−1): tất cả các thừa số đều khác 0 và có [[4 thừa số âm]] (số chẵn) nên [[A > 0]].\n- Xét tích B = (−2) · 3942 · 598 · (−3) · (−7) · 87623: tất cả các thừa số đều khác 0 và có [[3 thừa số âm]] (số lẻ) nên [[B < 0]].\n- Vì A > 0 > B nên kết luận [[A > B]].',
+        rubric: [
+          { label: 'Chỉ ra A có 4 thừa số âm (chẵn) ⇒ A > 0', weight: 0.75, keywords: ['4', 'a > 0|a>0|duong'] },
+          { label: 'Chỉ ra B có 3 thừa số âm (lẻ) ⇒ B < 0', weight: 0.75, keywords: ['3', 'b < 0|b<0|am'] },
+          { label: 'Kết luận đúng A > B', weight: 0.5, keywords: ['a > b|a>b'] },
+        ],
+      },
+      {
+        kind: 'essay',
+        id: 'toan-6a01-b13',
+        tag: 'tinh-toan',
+        prompt: 'So sánh các biểu thức sau: A = a(b + c) − b(a − c) và B = (a + b)c.',
+        points: 2,
+        hint: 'Khai triển và rút gọn A bằng tính chất phân phối, chú ý dấu trừ trước b(a − c) đổi dấu thành −ba + bc.',
+        sampleAnswer:
+          '- Ta rút gọn biểu thức A:\n  A = a(b + c) − b(a − c) = [[ab + ac − ab + bc]]\n  = (ab − ab) + (ac + bc) = ac + bc = [[(a + b)c]].\n- Mà B = (a + b)c nên [[A = B]].',
+        rubric: [
+          { label: 'Khai triển đúng A = ab + ac - ab + bc (chú ý dấu +bc)', weight: 1, keywords: ['ab + ac - ab + bc|ab+ac-ab+bc|ab + ac − ab + bc|+ bc|+bc'] },
+          { label: 'Rút gọn A = (a + b)c và kết luận A = B', weight: 1, keywords: ['(a + b)c|(a+b)c', 'a = b|a=b'] },
+        ],
+      },
+      {
+        kind: 'essay',
+        id: 'toan-6a01-b14',
+        tag: 'nang-cao',
+        prompt: 'Cho A = 1 · 2 + 2 · 3 + … + 28 · 29 + 29 · 30. Hỏi A có chia hết cho 31 không? Vì sao?',
+        points: 0.5,
+        hint: 'Nhân cả hai vế với 3 rồi viết 3 = 3 − 0 = 4 − 1 = 5 − 2 = ... = 31 − 28 để khử liên tiếp (tổng sai phân).',
+        sampleAnswer:
+          '- Nhân cả hai vế của A với 3 ta được:\n  3A = 1 · 2 · 3 + 2 · 3 · (4 − 1) + 3 · 4 · (5 − 2) + … + 29 · 30 · (31 − 28)\n  3A = 1 · 2 · 3 + (2 · 3 · 4 − 1 · 2 · 3) + … + (29 · 30 · 31 − 28 · 29 · 30)\n  ⇒ [[3A = 29 · 30 · 31]].\n- Suy ra A = (29 · 30 · 31) : 3 = [[29 · 10 · 31]] (= 8 990).\n- Vì 31 ⋮ 31 nên [[A chia hết cho 31]].',
+        rubric: [
+          { label: 'Nhân 3A và khử liên tiếp ra 3A = 29 · 30 · 31', weight: 0.25, keywords: ['3a', '29'] },
+          { label: 'Suy ra A = 29 · 10 · 31 (hay 290 · 31) và kết luận A chia hết cho 31', weight: 0.25, keywords: ['31', 'chia het'] },
+        ],
+      },
+      {
+        kind: 'essay',
+        id: 'toan-6a01-b15',
+        tag: 'tim-x',
+        prompt: 'Tìm các số tự nhiên x và y thỏa mãn 5ˣ = y² + y + 1.',
+        points: 2,
+        hint: 'Xét hai trường hợp: x = 0 và x ≥ 1. Với x ≥ 1 thì 5ˣ chia hết cho 5; hãy xét chữ số tận cùng của tích hai số tự nhiên liên tiếp y(y + 1) để chứng minh y(y + 1) + 1 không bao giờ chia hết cho 5!',
+        sampleAnswer:
+          '- Trường hợp 1: [[x = 0]].\n  Ta có 5⁰ = 1 ⇒ y² + y + 1 = 1 ⇒ y(y + 1) = 0.\n  Vì y ∈ ℕ nên [[y = 0]]. Ta được cặp [[(x; y) = (0; 0)]].\n- Trường hợp 2: [[x ≥ 1]].\n  Khi đó 5ˣ ⋮ 5 (có chữ số tận cùng là 5).\n  Mặt khác, y² + y + 1 = [[y(y + 1) + 1]]. Vì y(y + 1) là tích hai số tự nhiên liên tiếp nên chỉ có chữ số tận cùng thuộc {0; 2; 6}.\n  Suy ra y(y + 1) + 1 chỉ có chữ số tận cùng thuộc [[{1; 3; 7}]], không chia hết cho 5 (vô lí với 5ˣ ⋮ 5).\n- Vậy chỉ có duy nhất một cặp số tự nhiên thỏa mãn là [[x = 0, y = 0]].',
+        rubric: [
+          { label: 'Xét x = 0 và tìm được nghiệm y = 0 ⇒ (x; y) = (0; 0)', weight: 0.75, keywords: ['x = 0|x=0', 'y = 0|y=0'] },
+          { label: 'Xét x ≥ 1: chỉ ra 5ˣ chia hết cho 5', weight: 0.5, keywords: ['chia het cho 5|tan cung la 5'] },
+          { label: 'Chứng minh y(y + 1) + 1 không chia hết cho 5 (tận cùng thuộc {1; 3; 7} hoặc xét số dư chia 5) ⇒ vô nghiệm khi x ≥ 1', weight: 0.75, keywords: ['y(y + 1)|y(y+1)|khong chia het cho 5'] },
+        ],
+      },
+      {
+        kind: 'essay',
+        id: 'toan-6a01-b16',
+        tag: 'nang-cao',
+        prompt:
+          'Tìm số tự nhiên a nhỏ nhất sao cho khi chia a cho 7; cho 13; cho 17 có số dư lần lượt là 3; 11; 14.',
+        points: 0.5,
+        hint: 'Tìm số nhỏ nhất chia 7 dư 3 và chia 13 dư 11 là 24 ⇒ (a − 24) chia hết cho BCNN(7, 13) = 91 ⇒ a = 91k + 24. Sau đó thử k = 0, 1, 2, ... sao cho a chia 17 dư 14.',
+        sampleAnswer:
+          '- Xét các số chia 13 dư 11: 11; 24; 37; ... Ta thấy số [[24]] thỏa mãn 24 = 7 · 3 + 3 (chia 7 dư 3) và 24 = 13 · 1 + 11 (chia 13 dư 11).\n- Suy ra (a − 24) chia hết cho cả 7 và 13. Vì ƯCLN(7, 13) = 1 nên (a − 24) ⋮ [[91]] ⇒ a = 91k + 24 (k ∈ ℕ).\n- Lần lượt thử k = 0, 1, 2, 3, 4 để a chia 17 dư 14:\n  + k = 0 ⇒ a = 24 (chia 17 dư 7, loại)\n  + k = 1 ⇒ a = 115 (chia 17 dư 13, loại)\n  + k = 2 ⇒ a = 206 (chia 17 dư 2, loại)\n  + k = 3 ⇒ a = 297 (chia 17 dư 8, loại)\n  + k = 4 ⇒ a = 91 · 4 + 24 = [[388]] = 17 · 22 + 14 (chia 17 dư 14, thỏa mãn).\n- Kiểm tra: 388 = 7 · 55 + 3; 388 = 13 · 29 + 11; 388 = 17 · 22 + 14. Vậy số tự nhiên nhỏ nhất là [[a = 388]].',
+        rubric: [
+          { label: 'Lập luận đưa về dạng a = 91k + 24 (hoặc phương pháp tương đương)', weight: 0.25, keywords: ['91|221|167|24'] },
+          { label: 'Tìm đúng số tự nhiên nhỏ nhất a = 388', weight: 0.25, keywords: ['388'] },
+        ],
+      },
+      {
+        kind: 'essay',
+        id: 'toan-6a01-b17',
+        tag: 'nang-cao',
+        prompt:
+          'a) Tính giá trị biểu thức: A = 11 − 16 + 21 − 26 + … − 2016 + 2021.\nb) Cho n là một số nguyên tố lớn hơn 3. Hỏi n² + 2021 có là số nguyên tố không? Vì sao?',
+        points: 0.5,
+        hint: 'a) Tính số số hạng (2021 − 11) : 5 + 1 = 403, nhóm thành 201 cặp có hiệu −5 rồi cộng 2021. b) Vì n nguyên tố > 3 nên n không chia hết cho 3 ⇒ n² chia 3 dư 1; kiểm tra 2021 chia 3 dư mấy.',
+        sampleAnswer:
+          'a) Dãy 11; 16; 21; …; 2021 có (2021 − 11) : 5 + 1 = [[403 số hạng]].\n   Nhóm 402 số đầu thành 201 cặp: A = (11 − 16) + (21 − 26) + … + (2011 − 2016) + 2021\n   = [[201 · (−5) + 2021]] = −1005 + 2021 = [[1016]].\nb) Vì n là số nguyên tố lớn hơn 3 nên n không chia hết cho 3 ⇒ n có dạng 3k + 1 hoặc 3k + 2 (k ∈ ℕ*).\n   Trong cả hai trường hợp, [[n² chia 3 dư 1]] (vì (3k + 1)² = 9k² + 6k + 1 và (3k + 2)² = 9k² + 12k + 4).\n   Mặt khác 2021 = 3 · 673 + 2 (chia 3 dư 2), nên [[(n² + 2021) ⋮ 3]].\n   Lại có n² + 2021 > 3 nên n² + 2021 là [[hợp số]] ([[không phải số nguyên tố]]).',
+        rubric: [
+          { label: 'Câu a) Đếm 403 số hạng (201 cặp) và tính đúng A = 1016', weight: 0.25, keywords: ['1016'] },
+          { label: 'Câu b) Chứng minh n² + 2021 chia hết cho 3 và > 3 ⇒ không phải số nguyên tố (hợp số)', weight: 0.25, keywords: ['chia het cho 3|chia 3', 'hop so|khong phai|khong la'] },
+        ],
+      },
+      {
+        kind: 'essay',
+        id: 'toan-6a01-b18',
+        tag: 'nang-cao',
+        prompt: 'Chứng minh rằng 43⁴³ − 17¹⁷ chia hết cho 10.',
+        points: 0.5,
+        hint: 'Chứng minh hai lũy thừa 43⁴³ và 17¹⁷ có cùng chữ số tận cùng bằng cách nhóm mũ 4: 43⁴ và 17⁴ đều có chữ số tận cùng là 1.',
+        sampleAnswer:
+          '- Xét chữ số tận cùng của 43⁴³:\n  Ta có 43⁴³ = 43⁴⁰ · 43³ = [[(43⁴)¹⁰ · 43³]].\n  Vì 3⁴ = 81 tận cùng là 1 nên (43⁴)¹⁰ tận cùng là 1; còn 43³ có tận cùng giống 3³ = 27 là 7.\n  Suy ra 43⁴³ có chữ số tận cùng là [[7]].\n- Xét chữ số tận cùng của 17¹⁷:\n  Ta có 17¹⁷ = 17¹⁶ · 17 = [[(17⁴)⁴ · 17]].\n  Vì 7⁴ = 2401 tận cùng là 1 nên (17⁴)⁴ tận cùng là 1 ⇒ 17¹⁷ có chữ số tận cùng là [[7]].\n- Do đó hiệu 43⁴³ − 17¹⁷ có chữ số tận cùng là 7 − 7 = [[0]] ⇒ [[43⁴³ − 17¹⁷ chia hết cho 10]] (đpcm).',
+        rubric: [
+          { label: 'Tìm đúng chữ số tận cùng của 43⁴³ và 17¹⁷ đều là 7', weight: 0.25, keywords: ['tan cung', '7'] },
+          { label: 'Suy ra hiệu có tận cùng là 0 nên chia hết cho 10', weight: 0.25, keywords: ['0', 'chia het cho 10|chia het'] },
+        ],
+      },
+      {
+        kind: 'essay',
+        id: 'toan-6a01-b19',
+        tag: 'nang-cao',
+        prompt: 'Cho S = 2 + 2² + 2³ + 2⁴ + … + 2⁹⁵ + 2⁹⁶. Chứng tỏ rằng S chia hết cho 21.',
+        points: 0.5,
+        hint: 'Tổng S có 96 số hạng (96 ⋮ 6). Nhóm 6 số hạng liên tiếp thành 1 nhóm vì 2 + 2² + 2³ + 2⁴ + 2⁵ + 2⁶ = 126 = 21 · 6.',
+        sampleAnswer:
+          '- Tổng S có 96 số hạng. Vì 96 = 6 · 16 (chia hết cho 6) nên ta nhóm 6 số hạng liên tiếp thành một nhóm:\n  S = (2 + 2² + 2³ + 2⁴ + 2⁵ + 2⁶) + (2⁷ + … + 2¹²) + … + (2⁹¹ + … + 2⁹⁶)\n  = (2 + 2² + 2³ + 2⁴ + 2⁵ + 2⁶) · (1 + 2⁶ + 2¹² + … + 2⁹⁰).\n- Tính tổng nhóm đầu: 2 + 4 + 8 + 16 + 32 + 64 = [[126]].\n- Suy ra S = [[126 · (1 + 2⁶ + … + 2⁹⁰)]].\n- Vì 126 = 21 · 6 ⋮ 21 nên [[S chia hết cho 21]] (đpcm).\n  *(Cách khác: nhóm 2 số chứng minh S ⋮ 3 và nhóm 3 số chứng minh S ⋮ 7; vì ƯCLN(3, 7) = 1 nên S ⋮ 21.)*',
+        rubric: [
+          { label: 'Nhóm 6 số hạng liên tiếp tính được 126 (hoặc chứng minh chia hết cho cả 3 và 7)', weight: 0.25, keywords: ['126|nhom 6|3 va 7'] },
+          { label: 'Kết luận S chia hết cho 21', weight: 0.25, keywords: ['21', 'chia het'] },
+        ],
+      },
+      {
+        kind: 'essay',
+        id: 'toan-6a01-b20',
+        tag: 'tim-x',
+        prompt: 'Tìm x, y là các số nguyên sao cho:\na) xy − 3x + y = 20\nb) 3xy − 7x + 2y = 2',
+        points: 2,
+        hint: 'Đưa về dạng tích hai số nguyên bằng một hằng số (phương trình ước số): a) biến đổi thành (x + 1)(y − 3) = 17; b) nhân hai vế với 3 rồi biến đổi thành (3x + 2)(3y − 7) = −8.',
+        sampleAnswer:
+          'a) xy − 3x + y = 20 ⇔ x(y − 3) + (y − 3) = 20 − 3 ⇔ [[(x + 1)(y − 3) = 17]].\n   Vì x, y ∈ ℤ nên x + 1, y − 3 ∈ Ư(17) = {−17; −1; 1; 17}. Ta có 4 trường hợp:\n   • x + 1 = 1; y − 3 = 17 ⇒ [[(0; 20)]]\n   • x + 1 = 17; y − 3 = 1 ⇒ [[(16; 4)]]\n   • x + 1 = −1; y − 3 = −17 ⇒ [[(−2; −14)]]\n   • x + 1 = −17; y − 3 = −1 ⇒ [[(−18; 2)]]\n   Vậy (x; y) ∈ {(0; 20), (16; 4), (−2; −14), (−18; 2)}.\nb) 3xy − 7x + 2y = 2. Nhân hai vế với 3:\n   9xy − 21x + 6y = 6 ⇔ 3x(3y − 7) + 2(3y − 7) = 6 − 14 ⇔ [[(3x + 2)(3y − 7) = −8]].\n   Vì x, y ∈ ℤ nên 3x + 2 ∈ Ư(−8) = {−8; −4; −2; −1; 1; 2; 4; 8} và (3x + 2) chia 3 dư 2 (hoặc −1), do đó chỉ nhận 3x + 2 ∈ {−4; −1; 2; 8}:\n   • 3x + 2 = −4; 3y − 7 = 2 ⇒ [[(−2; 3)]]\n   • 3x + 2 = −1; 3y − 7 = 8 ⇒ [[(−1; 5)]]\n   • 3x + 2 = 2; 3y − 7 = −4 ⇒ [[(0; 1)]]\n   • 3x + 2 = 8; 3y − 7 = −1 ⇒ [[(2; 2)]]\n   Vậy (x; y) ∈ {(−2; 3), (−1; 5), (0; 1), (2; 2)}.',
+        rubric: [
+          { label: 'Câu a) Đưa về (x + 1)(y - 3) = 17', weight: 0.5, keywords: ['(x + 1)(y - 3)|(x+1)(y-3)|(x + 1)(y − 3)', '17'] },
+          { label: 'Câu a) Tìm đủ 4 cặp nghiệm nguyên: (0; 20), (16; 4), (-2; -14), (-18; 2)', weight: 0.5, keywords: ['20', '16', '-14|−14', '-18|−18'] },
+          { label: 'Câu b) Đưa về (3x + 2)(3y - 7) = -8', weight: 0.5, keywords: ['(3x + 2)(3y - 7)|(3x+2)(3y-7)|(3x + 2)(3y − 7)', '-8|−8'] },
+          { label: 'Câu b) Tìm đủ 4 cặp nghiệm nguyên: (-2; 3), (-1; 5), (0; 1), (2; 2)', weight: 0.5, keywords: ['-2|−2', '-1|−1', '5', '2'] },
+        ],
+      },
     ],
   },
 };

@@ -18,6 +18,7 @@ import {
   type ExamAttemptRecord,
   type StudyProgress,
 } from '@/lib/study-progress';
+import { setupSilentRetryListeners, syncStudyHistorySilently } from '@/lib/study-sync';
 import type { StudyExam, SubjectStudy } from '@/lib/study-types';
 
 type StudyMode = 'knowledge' | 'sample' | 'practice' | 'history';
@@ -102,6 +103,11 @@ export function StudySubjectClient({ subject }: { subject: SubjectStudy }) {
       setRollCount(1);
     }
   }, [mode, randomExam, subject]);
+
+  useEffect(() => {
+    void syncStudyHistorySilently();
+    return setupSilentRetryListeners();
+  }, []);
 
   useEffect(() => {
     let active = true;

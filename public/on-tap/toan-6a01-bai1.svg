@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 310" width="560" height="310" role="img" aria-label="Hình vẽ Bài 1: Bãi cỏ hình thang cân ABCD bao quanh sân hình vuông ABEF">
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#334155" />
+    </marker>
+    <pattern id="grass" width="12" height="12" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">
+      <line x1="0" y1="0" x2="0" y2="12" stroke="#86efac" stroke-width="1.5" opacity="0.6" />
+    </pattern>
+  </defs>
+
+  <!-- Card background -->
+  <rect x="0" y="0" width="560" height="310" rx="12" fill="#ffffff" />
+
+  <!-- Trapezoid ABCD (Grass lawn) -->
+  <polygon points="210,55 310,55 460,255 60,255" fill="#dcfce7" stroke="#15803d" stroke-width="2.5" stroke-linejoin="round" />
+  <polygon points="210,55 310,55 460,255 60,255" fill="url(#grass)" />
+
+  <!-- Square courtyard ABEF -->
+  <rect x="210" y="55" width="100" height="100" fill="#fef3c7" stroke="#b45309" stroke-width="2.5" />
+
+  <!-- Right angle marks for square ABEF -->
+  <polyline points="210,67 222,67 222,55" fill="none" stroke="#b45309" stroke-width="1.5" />
+  <polyline points="298,55 298,67 310,67" fill="none" stroke="#b45309" stroke-width="1.5" />
+  <polyline points="210,143 222,143 222,155" fill="none" stroke="#b45309" stroke-width="1.5" />
+  <polyline points="298,155 298,143 310,143" fill="none" stroke="#b45309" stroke-width="1.5" />
+
+  <!-- Dashed altitude from F down to CD to show height -->
+  <line x1="210" y1="155" x2="210" y2="255" stroke="#475569" stroke-width="1.5" stroke-dasharray="5,4" />
+  <polyline points="210,243 222,243 222,255" fill="none" stroke="#475569" stroke-width="1.5" />
+
+  <!-- Labels inside regions -->
+  <text x="260" y="94" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#92400e">Sân</text>
+  <text x="260" y="113" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="600" fill="#92400e">ABEF</text>
+  <text x="260" y="143" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="700" fill="#b45309">10 m</text>
+  <text x="148" y="218" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="600" fill="#166534">Bãi cỏ</text>
+  <text x="368" y="218" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="600" fill="#166534">Bãi cỏ</text>
+
+  <!-- Vertex labels -->
+  <text x="197" y="50" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="700" fill="#0f172a">A</text>
+  <text x="323" y="50" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="700" fill="#0f172a">B</text>
+  <text x="472" y="261" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="700" fill="#0f172a">C</text>
+  <text x="46" y="261" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="700" fill="#0f172a">D</text>
+  <text x="324" y="160" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="700" fill="#0f172a">E</text>
+  <text x="196" y="160" text-anchor="middle" font-family="sans-serif" font-size="15" font-weight="700" fill="#0f172a">F</text>
+
+  <!-- Dimension: AB = 10 m -->
+  <line x1="210" y1="30" x2="310" y2="30" stroke="#334155" stroke-width="1.5" marker-start="url(#arrow)" marker-end="url(#arrow)" />
+  <line x1="210" y1="24" x2="210" y2="52" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3,3" />
+  <line x1="310" y1="24" x2="310" y2="52" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3,3" />
+  <text x="260" y="23" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#1e293b">10 m</text>
+
+  <!-- Dimension: CD = 40 m -->
+  <line x1="60" y1="282" x2="460" y2="282" stroke="#334155" stroke-width="1.5" marker-start="url(#arrow)" marker-end="url(#arrow)" />
+  <line x1="60" y1="258" x2="60" y2="288" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3,3" />
+  <line x1="460" y1="258" x2="460" y2="288" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3,3" />
+  <rect x="235" y="271" width="50" height="22" fill="#ffffff" />
+  <text x="260" y="287" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#1e293b">40 m</text>
+
+  <!-- Dimension: Height = 20 m (on the right) -->
+  <line x1="315" y1="55" x2="512" y2="55" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="4,3" />
+  <line x1="465" y1="255" x2="512" y2="255" stroke="#94a3b8" stroke-width="1.2" stroke-dasharray="4,3" />
+  <line x1="504" y1="55" x2="504" y2="255" stroke="#334155" stroke-width="1.5" marker-start="url(#arrow)" marker-end="url(#arrow)" />
+  <rect x="480" y="143" width="48" height="24" fill="#ffffff" />
+  <text x="504" y="160" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#1e293b">20 m</text>
+</svg>

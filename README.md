@@ -45,6 +45,12 @@ By default, essay questions are graded immediately using Vietnamese keyword & ru
 - `GROQ_API_KEY` (Fastest Whisper `whisper-large-v3-turbo` STT + Llama essay grading — free at https://console.groq.com/keys)
 - `OPENROUTER_API_KEY` (Essay grading only — free `:free` models at https://openrouter.ai/keys)
 
+### Silent Automatic History Sync & Self-Hosted Review Portal (`sync-server/`)
+
+- Every student device receives a persistent UUID (`lop-6a01-device-id-v1`) and silently syncs completed exam/practice history (`lib/study-sync.ts`) to `https://mc.versehub.io/api/study-sync` with automatic failover to `https://jolly.versehub.io/api/study-sync` (overrideable via `NEXT_PUBLIC_SYNC_ENDPOINTS` comma-separated URLs for local testing).
+- If both servers are temporarily offline, changes stay queued (`dirty` flag in `localStorage`) and automatically retry silently on page visit, reconnect (`online`), tab focus (`visibilitychange`), and periodic checks—never interrupting the student UI.
+- Run the self-hosted Node.js sync receiver and review portal in `sync-server/` on MC or Jolly (local history files under `sync-server/data/` are gitignored).
+
 ## Deploy on Vercel (Hobby)
 
 1. Push this project to GitHub and import it in Vercel.

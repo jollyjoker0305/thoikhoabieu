@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 520 350" width="520" height="350" role="img" aria-label="Hình vẽ Bài 2: Mảnh đất ghép bởi hình chữ nhật 6 m x 3 m và hình thang vuông bên trên">
+  <defs>
+    <marker id="arrow2" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#334155" />
+    </marker>
+  </defs>
+
+  <!-- Card background -->
+  <rect x="0" y="0" width="520" height="350" rx="12" fill="#ffffff" />
+
+  <!-- Composite land plot (Rectangle 6m x 3m + Right trapezoid on top) -->
+  <!-- Scale: 1 m = 50 px. Bottom-left = (110, 295), Bottom-right = (410, 295) -->
+  <!-- Top-left = (110, 45), Top-right of trapezoid = (260, 45), Step start = (310, 145), Step end = (410, 145) -->
+  <polygon points="110,45 260,45 310,145 410,145 410,295 110,295" fill="#e0f2fe" stroke="#0369a1" stroke-width="2.5" stroke-linejoin="round" />
+
+  <!-- Dashed horizontal divider showing rectangle and right trapezoid -->
+  <line x1="110" y1="145" x2="310" y2="145" stroke="#0284c7" stroke-width="1.6" stroke-dasharray="6,4" />
+
+  <!-- Right angle marks -->
+  <polyline points="110,57 122,57 122,45" fill="none" stroke="#0369a1" stroke-width="1.5" />
+  <polyline points="110,133 122,133 122,145" fill="none" stroke="#0284c7" stroke-width="1.3" />
+  <polyline points="110,283 122,283 122,295" fill="none" stroke="#0369a1" stroke-width="1.5" />
+  <polyline points="398,295 398,283 410,283" fill="none" stroke="#0369a1" stroke-width="1.5" />
+  <polyline points="398,145 398,157 410,157" fill="none" stroke="#0369a1" stroke-width="1.5" />
+
+  <!-- Subtle region labels -->
+  <text x="200" y="102" text-anchor="middle" font-family="sans-serif" font-size="13" font-weight="600" fill="#075985">Hình thang vuông</text>
+  <text x="260" y="226" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="600" fill="#075985">Hình chữ nhật</text>
+
+  <!-- Dimension: Top 3 m -->
+  <line x1="110" y1="24" x2="260" y2="24" stroke="#334155" stroke-width="1.5" marker-start="url(#arrow2)" marker-end="url(#arrow2)" />
+  <line x1="110" y1="18" x2="110" y2="42" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3,3" />
+  <line x1="260" y1="18" x2="260" y2="42" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3,3" />
+  <rect x="165" y="12" width="40" height="20" fill="#ffffff" />
+  <text x="185" y="27" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#1e293b">3 m</text>
+
+  <!-- Dimension: Left total height 5 m -->
+  <line x1="68" y1="45" x2="68" y2="295" stroke="#334155" stroke-width="1.5" marker-start="url(#arrow2)" marker-end="url(#arrow2)" />
+  <line x1="62" y1="45" x2="106" y2="45" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3,3" />
+  <line x1="62" y1="295" x2="106" y2="295" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3,3" />
+  <rect x="46" y="158" width="44" height="24" fill="#ffffff" />
+  <text x="68" y="175" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#1e293b">5 m</text>
+
+  <!-- Dimension: Exposed right step 2 m -->
+  <line x1="310" y1="122" x2="410" y2="122" stroke="#334155" stroke-width="1.5" marker-start="url(#arrow2)" marker-end="url(#arrow2)" />
+  <line x1="310" y1="116" x2="310" y2="142" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3,3" />
+  <line x1="410" y1="116" x2="410" y2="142" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3,3" />
+  <rect x="342" y="110" width="36" height="20" fill="#ffffff" />
+  <text x="360" y="125" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#1e293b">2 m</text>
+
+  <!-- Dimension: Right vertical edge 3 m -->
+  <line x1="450" y1="145" x2="450" y2="295" stroke="#334155" stroke-width="1.5" marker-start="url(#arrow2)" marker-end="url(#arrow2)" />
+  <line x1="414" y1="145" x2="456" y2="145" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3,3" />
+  <line x1="414" y1="295" x2="456" y2="295" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3,3" />
+  <rect x="428" y="208" width="44" height="24" fill="#ffffff" />
+  <text x="450" y="225" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#1e293b">3 m</text>
+
+  <!-- Dimension: Bottom 6 m -->
+  <line x1="110" y1="322" x2="410" y2="322" stroke="#334155" stroke-width="1.5" marker-start="url(#arrow2)" marker-end="url(#arrow2)" />
+  <line x1="110" y1="298" x2="110" y2="328" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3,3" />
+  <line x1="410" y1="298" x2="410" y2="328" stroke="#94a3b8" stroke-width="1" stroke-dasharray="3,3" />
+  <rect x="238" y="311" width="44" height="22" fill="#ffffff" />
+  <text x="260" y="327" text-anchor="middle" font-family="sans-serif" font-size="14" font-weight="700" fill="#1e293b">6 m</text>
+</svg>

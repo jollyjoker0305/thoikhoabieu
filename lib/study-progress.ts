@@ -1,3 +1,4 @@
+import { markStudySyncDirty, syncStudyHistorySilently } from '@/lib/study-sync';
 import type { EssayGradeResult, StudyExam, SubjectId } from '@/lib/study-types';
 
 const STORAGE_KEY = 'lop-6a01-on-tap-v1';
@@ -172,6 +173,7 @@ function persistStudyProgress(progress: StudyProgress): StudyProgress {
 
 export function saveStudyProgress(progress: StudyProgress): void {
   persistStudyProgress(progress);
+  markStudySyncDirty();
 }
 
 export function recordExamScore(examId: string, score: number, maxScore: number): StudyProgress {
@@ -191,7 +193,9 @@ export function recordExamScore(examId: string, score: number, maxScore: number)
             },
     },
   };
-  return persistStudyProgress(next);
+  const saved = persistStudyProgress(next);
+  markStudySyncDirty();
+  return saved;
 }
 
 export function saveExamAttempt(attempt: ExamAttemptRecord): StudyProgress {
@@ -215,7 +219,10 @@ export function saveExamAttempt(attempt: ExamAttemptRecord): StudyProgress {
     attempts: nextAttempts,
   };
 
-  return persistStudyProgress(next);
+  const saved = persistStudyProgress(next);
+  markStudySyncDirty();
+  void syncStudyHistorySilently(saved, { force: true });
+  return saved;
 }
 
 export function deleteExamAttempt(attemptId: string): StudyProgress {
@@ -224,7 +231,9 @@ export function deleteExamAttempt(attemptId: string): StudyProgress {
     ...current,
     attempts: current.attempts.filter((item) => item.id !== attemptId),
   };
-  return persistStudyProgress(next);
+  const saved = persistStudyProgress(next);
+  markStudySyncDirty();
+  return saved;
 }
 
 export function formatAttemptDateTime(timestamp: number): string {
