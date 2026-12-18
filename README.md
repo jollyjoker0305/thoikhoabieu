@@ -56,6 +56,7 @@ By default, essay questions are graded immediately using Vietnamese keyword & ru
 1. Push this project to GitHub and import it in Vercel.
 2. In the project, open **Storage** → **Create** → **Blob**. Connect the store to this project and enable it for Production. Vercel adds `BLOB_READ_WRITE_TOKEN` and `BLOB_STORE_ID`. Saves do not stick on Vercel without Blob, because the serverless disk is read-only.
 3. Optional environment variables: `AUTH_SECRET` (long random string), `ADMIN_USER`, `ADMIN_PASSWORD`. If you omit the admin variables, the login stays `ad` / `6a01`.
+   - For optional **Thu hộ** Zalo Bot Platform notifications when a student transitions from unpaid to paid, also add `ZALO_BOT_TOKEN` (and optionally `ZALO_GROUP_ID`, defaulting to `zgr-38b526009d6c74322d7d`).
 4. This app saves with public blob access. Leave `BLOB_ACCESS` unset for a public store. Set `BLOB_ACCESS=private` only if the store itself is private.
 5. Redeploy after the variables exist. An older deployment does not see variables added later.
 

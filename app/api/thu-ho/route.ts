@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getSessionUser } from '@/lib/auth';
 import { THU_HO_STUDENT_MAP, buildThuHoPayload, formatVnd } from '@/lib/thu-ho-data';
 import { loadThuHoState, updateThuHoState, updateThuHoStateIfChanged } from '@/lib/thu-ho-store';
+import { notifyThuHoPaid, type ThuHoPaidStudent } from '@/lib/zalo-bot';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -79,7 +80,10 @@ export async function POST(request: Request) {
     const markPaid = record.markPaid ?? Boolean(rawStudentId);
 
     try {
-      const { doc, result, storage } = await updateThuHoStateIfChanged<{ found: boolean }>((current) => {
+      const { doc, result, storage } = await updateThuHoStateIfChanged<{
+        found: boolean;
+        newlyPaid?: ThuHoPaidStudent;
+      }>((current) => {
         const logs = current.webhookLogs ?? [];
         const index = logs.findIndex((item) => item.id === logId);
         if (index === -1) {
@@ -88,6 +92,7 @@ export async function POST(request: Request) {
         const now = new Date().toISOString();
         const target = logs[index];
         const student = rawStudentId ? THU_HO_STUDENT_MAP.get(rawStudentId) : undefined;
+        let newlyPaid: ThuHoPaidStudent | undefined;
 
         if (student) {
           if (markPaid) {
@@ -98,6 +103,9 @@ export async function POST(request: Request) {
                 ? prevNote
                 : `${prevNote} | Auto MB`.slice(0, 200)
               : `Auto MB +${formatVnd(target.amount)}đ`.slice(0, 200);
+            if (!prev?.paid) {
+              newlyPaid = { name: student.name, amount: student.amount, note: nextNote };
+            }
             current.payments[student.id] = {
               paid: true,
               paidAt: prev?.paid && prev.paidAt ? prev.paidAt : target.txAt || now,
@@ -123,7 +131,7 @@ export async function POST(request: Request) {
 
         current.webhookLogs = logs;
         current.updatedAt = now;
-        return { doc: current, result: { found: true } };
+        return { doc: current, result: { found: true, ...(newlyPaid ? { newlyPaid } : {}) } };
       });
 
       if (!result.found) {
@@ -131,6 +139,10 @@ export async function POST(request: Request) {
           { error: 'Không tìm thấy mục nhật ký.' },
           { status: 404, headers: NO_CACHE_HEADERS },
         );
+      }
+
+      if (result.newlyPaid) {
+        await notifyThuHoPaid([result.newlyPaid]);
       }
 
       return NextResponse.json(
@@ -170,10 +182,15 @@ export async function POST(request: Request) {
   }
 
   try {
+    let newlyPaid: ThuHoPaidStudent[] = [];
     const { doc, storage } = await updateThuHoState((current) => {
       const now = new Date().toISOString();
+      const initialPaid = new Map<string, boolean>();
       for (const update of updates) {
         const prev = current.payments[update.studentId];
+        if (!initialPaid.has(update.studentId)) {
+          initialPaid.set(update.studentId, Boolean(prev?.paid));
+        }
         const nextNote = update.note !== undefined ? update.note : (prev?.note ?? '');
         const nextPaidAt = update.paid ? (prev?.paid && prev.paidAt ? prev.paidAt : now) : null;
         if (update.paid || nextNote) {
@@ -186,9 +203,24 @@ export async function POST(request: Request) {
           delete current.payments[update.studentId];
         }
       }
+      const transitions: ThuHoPaidStudent[] = [];
+      for (const [studentId, wasPaid] of initialPaid) {
+        const payment = current.payments[studentId];
+        if (!wasPaid && payment?.paid) {
+          const student = THU_HO_STUDENT_MAP.get(studentId);
+          if (student) {
+            transitions.push({ name: student.name, amount: student.amount, note: payment.note });
+          }
+        }
+      }
+      newlyPaid = transitions;
       current.updatedAt = now;
       return current;
     });
+
+    if (newlyPaid.length > 0) {
+      await notifyThuHoPaid(newlyPaid);
+    }
 
     return NextResponse.json(
       {

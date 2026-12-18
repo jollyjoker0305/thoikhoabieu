@@ -13,6 +13,7 @@ import {
   stripBalance,
   verifyWebhookSecret,
 } from '@/lib/thu-ho-webhook';
+import { notifyThuHoPaid } from '@/lib/zalo-bot';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -187,7 +188,7 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { result } = await updateThuHoStateIfChanged<WebhookOutcome>((current) => {
+    const { doc, result } = await updateThuHoStateIfChanged<WebhookOutcome>((current) => {
       const processed = current.processedTxIds ?? [];
       if (processed.includes(tx.txId)) {
         return { doc: null, result: { ok: true, status: 'duplicate', txId: tx.txId } };
@@ -325,6 +326,11 @@ export async function POST(request: Request) {
 
       return { doc: current, result: outcome };
     });
+
+    if (result.status === 'matched') {
+      const savedNote = doc.payments[result.studentId]?.note;
+      await notifyThuHoPaid([{ name: result.studentName, amount: result.amount, note: savedNote }]);
+    }
 
     return NextResponse.json(result, { headers: NO_CACHE_HEADERS });
   } catch (error) {
