@@ -136,7 +136,8 @@ function sanitizeNote(note?: string | null): string {
 export function formatThuHoPaidMessage(student: ThuHoPaidStudent): string {
   const base = `Đã ghi nhận thu hộ của ${student.name}: ${formatVnd(student.amount)}đ`;
   const cleanNote = sanitizeNote(student.note);
-  return cleanNote ? `${base}\nGhi chú: ${cleanNote}` : base;
+  const body = cleanNote ? `${base}\nGhi chú: ${cleanNote}` : base;
+  return `${body}\nKiểm tra tại https://a01.versehub.io/thu-ho/`;
 }
 
 export async function notifyThuHoPaid(students: readonly ThuHoPaidStudent[]): Promise<void> {
