@@ -3,12 +3,12 @@ import Link from 'next/link';
 const links = [
   { href: '/', label: 'Trang chủ', id: 'home' },
   { href: '/on-tap', label: 'Ôn tập', id: 'study' },
-  { href: '/thu-ho', label: 'Thu hộ', id: 'thu-ho' },
   { href: '/thoi-khoa-bieu', label: 'Thời khóa biểu', id: 'schedule' },
-  { href: '/bang', label: 'Note việc', id: 'board' },
 ] as const;
 
-export function SiteNav({ current }: { current: (typeof links)[number]['id'] }) {
+type NavId = (typeof links)[number]['id'] | 'thu-ho' | 'board';
+
+export function SiteNav({ current }: { current: NavId }) {
   return (
     <nav className="feature-switch site-nav" aria-label="Mục">
       {links.map((link) => (

@@ -12,11 +12,46 @@ export const congNgheSubject: SubjectStudy = {
   knowledge: [
     {
       id: 'cn-nha-o',
-      title: '1. Nhà ở, vật liệu xây dựng và ngôi nhà thông minh',
+      title: '1. Khái quát về nhà ở & Kiến trúc đặc trưng Việt Nam (Bài 1)',
       points: [
+        {
+          id: 'cn-1-5',
+          text: '3 [[vai trò của nhà ở]]: [[bảo vệ]] con người trước thiên nhiên/xã hội; [[phục vụ nhu cầu sinh hoạt]]; đem lại cảm giác [[thân thuộc, riêng tư]].',
+        },
+        {
+          id: 'cn-1-6',
+          text: '7 phần [[cấu tạo chính]]: [[móng nhà]], [[sàn nhà]], [[khung nhà]], [[tường nhà]], [[mái nhà]], [[cửa ra vào]], [[cửa sổ]].',
+        },
+        {
+          id: 'cn-1-7',
+          text: '5 khu vực [[không gian bên trong]]: [[sinh hoạt chung]], [[nghỉ ngơi]], [[thờ cúng]], [[nấu ăn]], [[vệ sinh]] (nhà ở mang tính [[vùng miền]]).',
+        },
+        {
+          id: 'cn-1-8',
+          text: '[[Nhà ở nông thôn]]: một số khu vực chức năng xây [[tách biệt]]; nhà chính [[3 gian hoặc 5 gian]], phân chia bằng tường hoặc cột nhà.',
+        },
+        {
+          id: 'cn-1-9',
+          text: '[[Nhà mặt phố]]: xây [[nhiều tầng]] (tiết kiệm đất, tận dụng chiều cao), [[vừa ở vừa kinh doanh]]. [[Nhà chung cư]]: có [[căn hộ riêng]] và [[không gian chung]] (để xe, mua bán, sinh hoạt cộng đồng).',
+        },
         {
           id: 'cn-1-1',
           text: '[[Nhà sàn]] là kiểu nhà được dựng trên các [[cột phía trên mặt đất]] (phổ biến ở vùng núi, sông nước).',
+          note: '2 vùng không gian: [[phần sàn]] (sinh hoạt chung, nấu ăn, ở) và [[phần dưới sàn]] (cất giữ công cụ lao động).',
+        },
+        {
+          id: 'cn-1-10',
+          text: '[[Nhà nổi]]: có [[hệ thống phao]] dưới sàn giúp nhà nổi trên mặt nước; có thể [[di động hoặc cố định]].',
+        },
+      ],
+    },
+    {
+      id: 'cn-xay-dung',
+      title: '2. Vật liệu & Các bước xây dựng nhà ở (Bài 2)',
+      points: [
+        {
+          id: 'cn-5-1',
+          text: '[[Vật liệu xây dựng]] ảnh hưởng tới [[tuổi thọ]], [[chất lượng]] và [[tính thẩm mĩ]] của nhà ở. Gồm vật liệu [[tự nhiên]] (đất, đá, cát, gỗ, tre) và [[nhân tạo]] (gạch nung, thép, kính, thạch cao).',
         },
         {
           id: 'cn-1-2',
@@ -24,22 +59,68 @@ export const congNgheSubject: SubjectStudy = {
           note: 'Còn [[vữa xi măng]] gồm cát + xi măng + nước (không có đá nhỏ).',
         },
         {
+          id: 'cn-5-2',
+          text: '3 bước chính xây dựng nhà ở: [[1. Thiết kế]] → [[2. Thi công (thô)]] → [[3. Hoàn thiện]].',
+        },
+        {
+          id: 'cn-5-3',
+          text: '[[Thiết kế]]: giúp chủ nhà [[hình dung]] ngôi nhà, đảm bảo [[yếu tố kĩ thuật]] vững chắc và chuẩn bị [[vật liệu, kinh phí]].',
+        },
+        {
+          id: 'cn-5-4',
+          text: '[[Thi công thô]]: làm [[móng nhà]], khung/xây [[tường]], [[cán nền]], làm [[mái nhà]], lắp khung cửa và hệ thống điện nước.',
+        },
+        {
+          id: 'cn-5-5',
+          text: '[[Hoàn thiện]]: [[trát và sơn tường]], [[lát nền]], [[lắp đặt thiết bị điện nước]] và [[lắp đặt nội thất]].',
+        },
+      ],
+    },
+    {
+      id: 'cn-nha-thong-minh',
+      title: '3. Ngôi nhà thông minh & Tiết kiệm năng lượng (Bài 3)',
+      points: [
+        {
+          id: 'cn-6-1',
+          text: '[[Ngôi nhà thông minh]] trang bị hệ thống điều khiển [[tự động hay bán tự động]]. 3 đặc điểm: [[tiện nghi]]; [[an ninh, an toàn]]; [[tiết kiệm năng lượng]].',
+        },
+        {
           id: 'cn-1-3',
           text: 'Trong [[ngôi nhà thông minh]], điều khiển điều hòa và quạt thuộc [[hệ thống kiểm soát nhiệt độ]].',
+        },
+        {
+          id: 'cn-6-2',
+          text: '4 nhóm hệ thống khác: [[an ninh, an toàn]] (camera, khóa cửa, báo cháy); [[chiếu sáng]] (đèn, rèm cửa); [[giải trí]] (ti vi, âm thanh); [[thiết bị gia dụng]] (tủ lạnh, máy giặt).',
         },
         {
           id: 'cn-1-4',
           text: 'Thiết bị [[phát hiện chuyển động]] tự bật/tắt đèn giúp [[tiết kiệm năng lượng]] và [[tăng sự tiện nghi]].',
         },
+        {
+          id: 'cn-6-3',
+          text: '[[Tiện ích]]: điều khiển từ xa qua [[ứng dụng]], hoạt động theo [[thói quen]]. [[Cảnh báo an ninh]] (đột nhập, quên đóng cửa, cháy nổ) qua [[đèn báo, chuông báo, tin nhắn, cuộc gọi tự động]].',
+        },
+        {
+          id: 'cn-6-4',
+          text: '[[Sử dụng năng lượng tiết kiệm, hiệu quả]]: dùng [[đúng lúc, đúng chỗ]], ít năng lượng vẫn đảm bảo nhu cầu → [[tiết kiệm chi phí]] và [[bảo vệ môi trường]].',
+        },
+        {
+          id: 'cn-6-5',
+          text: 'Cách tiết kiệm: nhà [[thông thoáng]] tận dụng [[ánh sáng tự nhiên]]; vật liệu [[cách nhiệt tốt]]; thiết bị tiết kiệm điện; dùng [[năng lượng gió, mặt trời]]; dùng đúng cách.',
+        },
       ],
     },
     {
       id: 'cn-thuc-pham',
-      title: '2. Năm nhóm thực phẩm chính & Giá trị dinh dưỡng',
+      title: '4. Thực phẩm, dinh dưỡng & Ăn uống khoa học (Bài 4)',
       points: [
         {
           id: 'cn-2-1',
           text: '5 nhóm thực phẩm chính: [[1. Giàu chất tinh bột, đường, chất xơ]] (gạo, ngô, khoai), [[2. Giàu chất đạm]] (thịt, cá, tôm, trứng, đậu), [[3. Giàu chất béo]] (mỡ, dầu ăn, bơ), [[4. Giàu vitamin]] và [[5. Giàu chất khoáng]] (rau xanh, trái cây, sữa, hải sản).',
+        },
+        {
+          id: 'cn-2-6',
+          text: 'Vai trò các nhóm chất: [[Tinh bột/đường]] cung cấp [[năng lượng chủ yếu]], [[chất xơ]] hỗ trợ [[tiêu hóa]]; [[Chất đạm]] [[cấu trúc và phát triển]] cơ thể; [[Chất béo]] tạo năng lượng, tích trữ dưới da, [[chuyển hóa vitamin]]; [[Vitamin]] tăng cường [[miễn dịch]].',
         },
         {
           id: 'cn-2-2',
@@ -57,12 +138,28 @@ export const congNgheSubject: SubjectStudy = {
           id: 'cn-2-5',
           text: 'Bước đầu tiên khi xây dựng [[thực đơn bữa ăn hợp lí]] là [[lựa chọn các món ăn]].',
         },
+        {
+          id: 'cn-2-7',
+          text: '[[Bữa ăn hợp lí]]: kết hợp [[đa dạng]] thực phẩm theo [[tỉ lệ thích hợp]], cung cấp [[vừa đủ]] năng lượng và chất dinh dưỡng.',
+        },
+        {
+          id: 'cn-2-8',
+          text: '[[Ăn đúng bữa]]: [[3 bữa chính/ngày]], cách nhau [[4 – 5 giờ]]. [[Ăn đúng cách]]: tập trung [[nhai kĩ]], cảm nhận hương vị, không khí vui vẻ.',
+        },
+        {
+          id: 'cn-2-9',
+          text: 'Đảm bảo [[an toàn vệ sinh thực phẩm]] (lựa chọn, bảo quản, chế biến) và [[uống đủ nước]] tối thiểu [[1,5 – 2 lít/ngày]] (nước uống, sữa, món ăn).',
+        },
       ],
     },
     {
       id: 'cn-bao-quan',
-      title: '3. Bảo quản thực phẩm (Làm lạnh, Đông lạnh, Ướp, Sấy khô...)',
+      title: '5. Bảo quản thực phẩm & An toàn vệ sinh (Bài 5)',
       points: [
+        {
+          id: 'cn-3-5',
+          text: '[[Bảo quản]] giúp [[kéo dài thời gian sử dụng]], giữ chất lượng & dinh dưỡng. [[Chế biến]] tạo món ăn đảm bảo [[dinh dưỡng, đa dạng, hấp dẫn]].',
+        },
         {
           id: 'cn-3-1',
           text: 'Các phương pháp bảo quản phổ biến: [[phơi khô / sấy khô]], [[ướp]] (muối, đường), [[làm lạnh]], [[đông lạnh]], [[đóng hộp]], [[hút chân không]].',
@@ -73,17 +170,25 @@ export const congNgheSubject: SubjectStudy = {
         },
         {
           id: 'cn-3-3',
-          text: '[[Làm lạnh]]: nhiệt độ [[1°C – 7°C]], giữ thực phẩm ngắn ngày ([[1 – 7 ngày]]). [[Đông lạnh]]: nhiệt độ [[dưới 0°C]] (thường -18°C), bảo quản lâu dài ([[nhiều tuần – vài tháng]]).',
+          text: '[[Làm lạnh]]: nhiệt độ [[1°C – 7°C]], giữ thực phẩm ngắn ngày ([[3 – 7 ngày]]). [[Đông lạnh]]: nhiệt độ [[dưới 0°C]] (thường -18°C), bảo quản lâu dài ([[nhiều tuần – vài tháng]]).',
+        },
+        {
+          id: 'cn-3-7',
+          text: '[[Làm khô]]: làm [[bay hơi nước]] bằng ánh nắng hoặc máy sấy để ngăn vi khuẩn (bảo quản [[nông sản, thủy – hải sản]]).',
         },
         {
           id: 'cn-3-4',
           text: 'An toàn sơ chế: [[dùng riêng dao, thớt]] cho đồ sống và đồ chín để tránh [[nhiễm khuẩn chéo]]; [[không ngâm rau quá lâu]] hoặc [[cắt nhỏ rồi mới rửa]] vì làm [[mất vitamin]] (đặc biệt vitamin tan trong nước).',
         },
+        {
+          id: 'cn-3-6',
+          text: 'Yêu cầu ATVSTP khác: giữ thực phẩm [[sạch sẽ, có che đậy]] tránh bụi/côn trùng; [[để riêng sống và chín]]; [[rửa tay trước khi chế biến]].',
+        },
       ],
     },
     {
       id: 'cn-che-bien',
-      title: '4. Các phương pháp chế biến thực phẩm',
+      title: '6. Các phương pháp chế biến thực phẩm (Bài 5)',
       points: [
         {
           id: 'cn-4-1',
@@ -98,6 +203,18 @@ export const congNgheSubject: SubjectStudy = {
           text: 'Phương pháp [[không sử dụng nhiệt]] (trộn hỗn hợp, muối chua): ưu điểm [[giữ được nhiều vitamin]], hương vị tươi ngon; nhược điểm [[dễ nhiễm vi sinh vật]] nếu không đảm bảo vệ sinh, đồ muối chua có thể mặn/chua không tốt nếu ăn quá nhiều.',
         },
       ],
+      table: {
+        caption: 'So sánh nhanh 6 phương pháp chế biến thực phẩm (Bài 5)',
+        headers: ['Phương pháp', 'Cách làm', 'Ưu điểm', 'Hạn chế'],
+        rows: [
+          ['[[Luộc]] (có nhiệt)', 'Làm chín trong [[nước]]', 'Đơn giản, dễ làm, hợp nhiều thực phẩm', 'Một số [[vitamin dễ hòa tan]]'],
+          ['[[Kho]] (có nhiệt)', 'Lượng nước vừa phải, [[vị mặn đậm đà]]', 'Mềm, hương vị đậm đà', '[[Thời gian lâu]]'],
+          ['[[Nướng]] (có nhiệt)', 'Sức nóng [[trực tiếp]] của nguồn nhiệt', 'Hương vị hấp dẫn', '[[Dễ bị cháy]], gây biến chất'],
+          ['[[Rán]] (có nhiệt)', 'Trong [[chất béo]] nhiệt độ cao', 'Có độ [[giòn, ngậy]]', '[[Nhiều chất béo]]'],
+          ['[[Trộn hỗn hợp]] (không nhiệt)', 'Trộn nguyên liệu với gia vị (nộm, dầu giấm)', 'Dễ làm, giữ màu sắc, mùi vị, dinh dưỡng', '[[Cầu kì]] chọn, bảo quản, chế biến'],
+          ['[[Muối chua]] (không nhiệt)', '[[Lên men vi sinh]] trong thời gian cần thiết', 'Dễ làm, [[kích thích vị giác]]', 'Nhiều muối hại cơ thể, [[chua quá hại dạ dày]]'],
+        ],
+      },
     },
   ],
   sampleExam: {
@@ -757,6 +874,457 @@ export const congNgheSubject: SubjectStudy = {
         points: 0.4,
         explanation: 'Giảm đường và chất béo dư thừa kết hợp tăng rau xanh, đạm nạc và tập thể dục giúp cơ thể cân đối, khỏe mạnh.',
       },
+      // --- Bài 1: Khái quát về nhà ở ---
+      {
+        kind: 'mcq',
+        id: 'cn-q-25',
+        prompt: 'Phát biểu nào sau đây KHÔNG phải là vai trò của nhà ở?',
+        options: [
+          'Bảo vệ con người trước tác động xấu của thiên nhiên và xã hội.',
+          'Phục vụ các nhu cầu sinh hoạt của cá nhân hoặc hộ gia đình.',
+          'Đem lại cho con người cảm giác thân thuộc, riêng tư.',
+          'Thay thế hoàn toàn trường học và bệnh viện.',
+        ],
+        answerIndex: 3,
+        points: 0.4,
+        explanation: 'Nhà ở giúp bảo vệ con người, phục vụ sinh hoạt và đem lại cảm giác thân thuộc, riêng tư.',
+      },
+      {
+        kind: 'mcq',
+        id: 'cn-q-26',
+        prompt: 'Bộ phận nào KHÔNG thuộc cấu tạo chính của nhà ở?',
+        options: [
+          'Móng nhà, sàn nhà, khung nhà.',
+          'Tường nhà, mái nhà.',
+          'Cửa ra vào, cửa sổ.',
+          'Xe máy, tủ lạnh, ti vi.',
+        ],
+        answerIndex: 3,
+        points: 0.4,
+        explanation: 'Cấu tạo chính của nhà ở gồm 7 phần: móng, sàn, khung, tường, mái, cửa ra vào và cửa sổ.',
+      },
+      {
+        kind: 'mcq',
+        id: 'cn-q-27',
+        prompt: 'Cách bố trí không gian bên trong nhà ở thường gồm 5 khu vực chính nào?',
+        options: [
+          'Sinh hoạt chung, nghỉ ngơi, thờ cúng, nấu ăn, vệ sinh.',
+          'Phòng họp, thư viện, nhà kho, gara, sân vườn.',
+          'Hành lang, ban công, cầu thang, sân thượng, giếng trời.',
+          'Phòng khách, phòng tập thể dục, hồ bơi, rạp chiếu phim, phòng đọc.',
+        ],
+        answerIndex: 0,
+        points: 0.4,
+        explanation: 'Nhà ở có 5 khu vực chức năng cơ bản: sinh hoạt chung, nghỉ ngơi, thờ cúng, nấu ăn và vệ sinh.',
+      },
+      {
+        kind: 'mcq',
+        id: 'cn-q-28',
+        prompt: 'Đặc điểm nổi bật của nhà ở nông thôn truyền thống là gì?',
+        options: [
+          'Khu nhà chính thường xây 3 gian hoặc 5 gian, một số khu vực chức năng được xây tách biệt.',
+          'Có hệ thống phao nâng dưới sàn để nổi trên mặt nước.',
+          'Gồm hàng chục căn hộ khép kín xếp chồng trên nhiều tầng.',
+          'Thiết kế hoàn toàn bằng kính và thép ở trung tâm đô thị.',
+        ],
+        answerIndex: 0,
+        points: 0.4,
+        explanation: 'Nhà ở nông thôn truyền thống thường có nhà chính 3 gian hoặc 5 gian và phân chia bằng tường hoặc cột nhà.',
+      },
+      {
+        kind: 'mcq',
+        id: 'cn-q-29',
+        prompt: 'Vì sao nhà ở mặt phố thường được thiết kế nhiều tầng?',
+        options: [
+          'Để tiết kiệm đất và tận dụng không gian theo chiều cao.',
+          'Để dễ di chuyển từ nơi này sang nơi khác trên sông.',
+          'Để có khoảng trống dưới sàn cất giữ công cụ lao động.',
+          'Vì không thể xây dựng phòng ở tầng trệt.',
+        ],
+        answerIndex: 0,
+        points: 0.4,
+        explanation: 'Nhà mặt phố xây nhiều tầng nhằm tiết kiệm diện tích đất, tận dụng chiều cao và có thể vừa ở vừa kinh doanh.',
+      },
+      {
+        kind: 'mcq',
+        id: 'cn-q-30',
+        prompt: 'Trong nhà chung cư, khu vực nào là KHÔNG GIAN CHUNG dành cho nhiều gia đình?',
+        options: [
+          'Phòng ngủ riêng của từng hộ.',
+          'Khu bếp bên trong căn hộ.',
+          'Khu để xe, khu mua bán, khu sinh hoạt cộng đồng.',
+          'Phòng vệ sinh riêng của căn hộ.',
+        ],
+        answerIndex: 2,
+        points: 0.4,
+        explanation: 'Chung cư có căn hộ riêng cho từng gia đình và các không gian chung như khu để xe, mua bán, sinh hoạt cộng đồng.',
+      },
+      {
+        kind: 'mcq',
+        id: 'cn-q-31',
+        prompt: 'Ở kiểu nhà sàn, phần không gian DƯỚI SÀN thường được dùng để làm gì?',
+        options: [
+          'Làm khu thờ cúng trang trọng nhất.',
+          'Cất giữ công cụ lao động.',
+          'Làm phòng ngủ chính cho cả gia đình.',
+          'Làm khu mua bán chung của nhiều hộ.',
+        ],
+        answerIndex: 1,
+        points: 0.4,
+        explanation: 'Nhà sàn chia 2 vùng: phần sàn để sinh hoạt chung, nấu ăn, ở; phần dưới sàn để cất giữ công cụ lao động.',
+      },
+      {
+        kind: 'mcq',
+        id: 'cn-q-32',
+        prompt: 'Đặc điểm đặc trưng giúp nhà nổi có thể ở trên mặt nước là gì?',
+        options: [
+          'Dựng trên các cột bê tông sâu dưới lòng đất.',
+          'Có hệ thống phao dưới sàn giúp nhà nổi được trên mặt nước.',
+          'Xây thành nhiều gian phân chia bằng tường gạch dày.',
+          'Chỉ dùng vật liệu gạch nung và thạch cao.',
+        ],
+        answerIndex: 1,
+        points: 0.4,
+        explanation: 'Nhà nổi có hệ thống phao dưới sàn giúp nhà nổi trên mặt nước và có thể di động hoặc cố định.',
+      },
+      // --- Bài 2: Xây dựng nhà ở ---
+      {
+        kind: 'mcq',
+        id: 'cn-q-33',
+        prompt: 'Vai trò của vật liệu trong xây dựng nhà ở là ảnh hưởng đến những yếu tố nào?',
+        options: [
+          'Tuổi thọ, chất lượng và tính thẩm mĩ của nhà ở.',
+          'Số lượng thành viên trong hộ gia đình.',
+          'Thời gian nghỉ ngơi của các thành viên.',
+          'Sở thích ăn uống hằng ngày.',
+        ],
+        answerIndex: 0,
+        points: 0.4,
+        explanation: 'Vật liệu xây dựng ảnh hưởng trực tiếp tới tuổi thọ, chất lượng và tính thẩm mĩ của ngôi nhà.',
+      },
+      {
+        kind: 'mcq',
+        id: 'cn-q-34',
+        prompt: 'Nhóm vật liệu nào sau đây đều là VẬT LIỆU NHÂN TẠO dùng trong xây dựng nhà ở ngày nay?',
+        options: [
+          'Gạch nung, thép, kính, thạch cao.',
+          'Đất, đá tự nhiên, gỗ, tre.',
+          'Tre, nứa, lá cọ, rơm.',
+          'Cát tự nhiên, sỏi sông, gỗ rừng.',
+        ],
+        answerIndex: 0,
+        points: 0.4,
+        explanation: 'Gạch nung, thép, kính, thạch cao là các vật liệu nhân tạo được dùng phổ biến trong xây dựng hiện đại.',
+      },
+      {
+        kind: 'mcq',
+        id: 'cn-q-35',
+        prompt: 'Thứ tự 3 bước chính để xây dựng một ngôi nhà là gì?',
+        options: [
+          'Thiết kế → Thi công → Hoàn thiện.',
+          'Thi công → Thiết kế → Hoàn thiện.',
+          'Hoàn thiện → Thi công → Thiết kế.',
+          'Thiết kế → Hoàn thiện → Thi công.',
+        ],
+        answerIndex: 0,
+        points: 0.4,
+        explanation: 'Quy trình xây dựng nhà ở gồm 3 bước chính: Thiết kế, Thi công (thô) và Hoàn thiện.',
+      },
+      {
+        kind: 'mcq',
+        id: 'cn-q-36',
+        prompt: 'Lợi ích nào KHÔNG thuộc bước Thiết kế nhà ở?',
+        options: [
+          'Giúp chủ nhà hình dung được ngôi nhà của mình.',
+          'Đảm bảo các yếu tố kĩ thuật để ngôi nhà vững chắc.',
+          'Cung cấp thông tin để chuẩn bị vật liệu và kinh phí.',
+          'Lắp đặt bàn ghế, giường tủ và sơn hoàn thiện tường.',
+        ],
+        answerIndex: 3,
+        points: 0.4,
+        explanation: 'Sơn tường và lắp đặt nội thất thuộc bước Hoàn thiện, không phải bước Thiết kế.',
+      },
+      {
+        kind: 'mcq',
+        id: 'cn-q-37',
+        prompt: 'Công việc nào sau đây thuộc giai đoạn THI CÔNG THÔ khi xây dựng nhà ở?',
+        options: [
+          'Lắp đặt nội thất và rèm cửa.',
+          'Trát, sơn tường và lát gạch nền.',
+          'Làm móng nhà, làm khung tường, xây tường, làm mái nhà.',
+          'Trang trí tranh ảnh trong phòng khách.',
+        ],
+        answerIndex: 2,
+        points: 0.4,
+        explanation: 'Thi công thô gồm: làm móng, khung tường, xây tường, cán nền, làm mái, lắp khung cửa và hệ thống điện nước.',
+      },
+      {
+        kind: 'mcq',
+        id: 'cn-q-38',
+        prompt: 'Công việc nào sau đây thuộc giai đoạn HOÀN THIỆN ngôi nhà?',
+        options: [
+          'Đào đất và đổ móng nhà.',
+          'Trát và sơn tường, lát nền, lắp đặt thiết bị điện nước và nội thất.',
+          'Xây khung tường gạch thô.',
+          'Đổ bê tông cột và dầm mái.',
+        ],
+        answerIndex: 1,
+        points: 0.4,
+        explanation: 'Hoàn thiện giúp tạo không gian sống đầy đủ công năng và thẩm mĩ: trát/sơn tường, lát nền, lắp thiết bị và nội thất.',
+      },
+      // --- Bài 3: Ngôi nhà thông minh ---
+      {
+        kind: 'mcq',
+        id: 'cn-q-39',
+        prompt: 'Ngôi nhà thông minh là ngôi nhà được trang bị:',
+        options: [
+          'hệ thống điều khiển tự động hay bán tự động cho các thiết bị trong gia đình.',
+          'toàn bộ vật liệu bằng gỗ tự nhiên quý hiếm.',
+          'ít nhất 10 phòng ngủ trở lên.',
+          'hệ thống phao nổi để di chuyển trên sông.',
+        ],
+        answerIndex: 0,
+        points: 0.4,
+        explanation: 'Ngôi nhà thông minh có hệ thống điều khiển tự động hoặc bán tự động cho các thiết bị gia đình.',
+      },
+      {
+        kind: 'mcq',
+        id: 'cn-q-40',
+        prompt: 'Hệ thống điều khiển máy thu hình (ti vi) và hệ thống âm thanh trong ngôi nhà thông minh thuộc nhóm nào?',
+        options: [
+          'Nhóm hệ thống giải trí.',
+          'Nhóm hệ thống an ninh, an toàn.',
+          'Nhóm hệ thống chiếu sáng.',
+          'Nhóm hệ thống kiểm soát nhiệt độ.',
+        ],
+        answerIndex: 0,
+        points: 0.4,
+        explanation: 'Ti vi và hệ thống âm thanh thuộc nhóm hệ thống giải trí trong ngôi nhà thông minh.',
+      },
+      {
+        kind: 'mcq',
+        id: 'cn-q-41',
+        prompt: 'Trong ngôi nhà thông minh, việc điều khiển tủ lạnh và máy giặt thuộc nhóm hệ thống nào?',
+        options: [
+          'Nhóm hệ thống điều khiển các thiết bị gia dụng.',
+          'Nhóm hệ thống chiếu sáng.',
+          'Nhóm hệ thống giải trí.',
+          'Nhóm hệ thống an ninh, an toàn.',
+        ],
+        answerIndex: 0,
+        points: 0.4,
+        explanation: 'Tủ lạnh và máy giặt thuộc nhóm hệ thống điều khiển các thiết bị gia dụng.',
+      },
+      {
+        kind: 'mcq',
+        id: 'cn-q-42',
+        prompt: 'Khi phát hiện có người lạ đột nhập hoặc nguy cơ cháy nổ, ngôi nhà thông minh có thể cảnh báo bằng hình thức nào?',
+        options: [
+          'Đèn báo, chuông báo, tin nhắn hoặc cuộc gọi tự động tới chủ nhà.',
+          'Chỉ tự động đóng cửa sổ lại và giữ im lặng.',
+          'Tắt hết đèn và gửi thư tay qua bưu điện.',
+          'Tự động tăng nhiệt độ điều hòa lên mức cao nhất.',
+        ],
+        answerIndex: 0,
+        points: 0.4,
+        explanation: 'Hệ thống an ninh cảnh báo qua đèn báo, chuông báo, tin nhắn tự động hoặc cuộc gọi tự động tới chủ nhà.',
+      },
+      {
+        kind: 'mcq',
+        id: 'cn-q-43',
+        prompt: 'Sử dụng năng lượng tiết kiệm và hiệu quả được hiểu đúng là:',
+        options: [
+          'Sử dụng đúng lúc, đúng chỗ; dùng ít năng lượng mà vẫn đảm bảo nhu cầu.',
+          'Ngừng hoàn toàn việc sử dụng điện trong gia đình.',
+          'Bật tất cả thiết bị điện cả ngày để dễ kiểm soát.',
+          'Chỉ dùng các thiết bị điện công suất thật lớn.',
+        ],
+        answerIndex: 0,
+        points: 0.4,
+        explanation: 'Tiết kiệm và hiệu quả là dùng đúng lúc, đúng chỗ, ít tốn năng lượng nhưng vẫn đáp ứng đủ nhu cầu sinh hoạt.',
+      },
+      {
+        kind: 'mcq',
+        id: 'cn-q-44',
+        prompt: 'Việc làm nào sau đây góp phần sử dụng năng lượng tiết kiệm và hiệu quả trong gia đình?',
+        options: [
+          'Thiết kế nhà thông thoáng, tận dụng ánh sáng tự nhiên và dùng năng lượng mặt trời.',
+          'Để điều hòa hoạt động khi mở tung tất cả cửa sổ.',
+          'Dùng vật liệu kém cách nhiệt cho mái và tường nhà.',
+          'Bật đèn chiếu sáng phòng trống suốt cả ngày.',
+        ],
+        answerIndex: 0,
+        points: 0.4,
+        explanation: 'Tận dụng ánh sáng tự nhiên, dùng vật liệu cách nhiệt và năng lượng gió/mặt trời giúp giảm chi phí và bảo vệ môi trường.',
+      },
+      // --- Bài 4: Thực phẩm và dinh dưỡng ---
+      {
+        kind: 'mcq',
+        id: 'cn-q-45',
+        prompt: 'Trong nhóm thực phẩm giàu chất tinh bột, chất đường và chất xơ, thành phần nào có vai trò hỗ trợ cho tiêu hóa?',
+        options: ['Chất xơ.', 'Chất tinh bột.', 'Chất đường.', 'Chất béo.'],
+        answerIndex: 0,
+        points: 0.4,
+        explanation: 'Chất tinh bột và đường cung cấp năng lượng chủ yếu, còn chất xơ hỗ trợ hoạt động tiêu hóa.',
+      },
+      {
+        kind: 'mcq',
+        id: 'cn-q-46',
+        prompt: 'Ý nghĩa chính của nhóm thực phẩm giàu chất đạm đối với cơ thể là gì?',
+        options: [
+          'Là thành phần dinh dưỡng cấu trúc cơ thể và giúp cơ thể phát triển tốt.',
+          'Chỉ để tạo vị ngọt cho món ăn.',
+          'Tích trữ dưới da thành lớp mỡ dày.',
+          'Thay thế hoàn toàn lượng nước uống mỗi ngày.',
+        ],
+        answerIndex: 0,
+        points: 0.4,
+        explanation: 'Chất đạm (thịt nạc, cá, tôm, trứng, sữa, các loại đậu và hạt) giúp cấu trúc và phát triển cơ thể.',
+      },
+      {
+        kind: 'mcq',
+        id: 'cn-q-47',
+        prompt: 'Nhóm thực phẩm giàu vitamin có ý nghĩa chủ yếu nào sau đây?',
+        options: [
+          'Tăng cường hệ miễn dịch và chuyển hóa các chất giúp cơ thể khỏe mạnh.',
+          'Tạo lớp mỡ dự trữ dày dưới da.',
+          'Cấu tạo nên khung nhà vững chắc.',
+          'Thay thế hoàn toàn chất tinh bột và chất đạm.',
+        ],
+        answerIndex: 0,
+        points: 0.4,
+        explanation: 'Vitamin giúp tăng cường hệ miễn dịch và hỗ trợ chuyển hóa các chất cho cơ thể khỏe mạnh.',
+      },
+      {
+        kind: 'mcq',
+        id: 'cn-q-48',
+        prompt: 'Để đảm bảo thói quen ăn đúng bữa, mỗi ngày nên ăn 3 bữa chính và các bữa ăn nên cách nhau khoảng bao lâu?',
+        options: ['Khoảng 4 – 5 giờ.', 'Khoảng 30 phút.', 'Khoảng 10 – 12 giờ.', 'Chỉ ăn 1 bữa duy nhất vào buổi tối.'],
+        answerIndex: 0,
+        points: 0.4,
+        explanation: 'Ăn 3 bữa chính cách nhau khoảng 4 – 5 giờ giúp tiêu hóa thức ăn tốt và cung cấp năng lượng đều đặn.',
+      },
+      {
+        kind: 'mcq',
+        id: 'cn-q-49',
+        prompt: 'Nhu cầu nước tối thiểu mỗi ngày của một người để đảm bảo sức khỏe là khoảng bao nhiêu?',
+        options: ['1,5 – 2 lít nước.', '0,2 – 0,3 lít nước.', '0,5 lít nước.', '10 – 12 lít nước.'],
+        answerIndex: 0,
+        points: 0.4,
+        explanation: 'Mỗi ngày cần tối thiểu 1,5 – 2 lít nước (từ nước uống, sữa, nước trong các món ăn...).',
+      },
+      {
+        kind: 'mcq',
+        id: 'cn-q-50',
+        prompt: 'Phát biểu nào KHÔNG đúng về khái niệm “bữa ăn hợp lí”?',
+        options: [
+          'Kết hợp đa dạng các loại thực phẩm cần thiết.',
+          'Kết hợp các loại thực phẩm theo tỉ lệ thích hợp.',
+          'Cung cấp vừa đủ nhu cầu của cơ thể về năng lượng và chất dinh dưỡng.',
+          'Chỉ ăn thật nhiều một món mình yêu thích nhất.',
+        ],
+        answerIndex: 3,
+        points: 0.4,
+        explanation: 'Bữa ăn hợp lí phải kết hợp đa dạng, theo tỉ lệ thích hợp và vừa đủ năng lượng, dinh dưỡng.',
+      },
+      // --- Bài 5: Bảo quản và chế biến thực phẩm ---
+      {
+        kind: 'mcq',
+        id: 'cn-q-51',
+        prompt: 'Vai trò chính của việc BẢO QUẢN thực phẩm là gì?',
+        options: [
+          'Xử lí thực phẩm để kéo dài thời gian sử dụng mà vẫn đảm bảo chất lượng và chất dinh dưỡng.',
+          'Làm biến đổi hoàn toàn thành món ăn mới để ăn ngay.',
+          'Làm thực phẩm nhanh hỏng hơn.',
+          'Chỉ để trang trí món ăn đẹp mắt hơn.',
+        ],
+        answerIndex: 0,
+        points: 0.4,
+        explanation: 'Bảo quản giúp kéo dài thời gian sử dụng thực phẩm mà vẫn giữ chất lượng và dinh dưỡng.',
+      },
+      {
+        kind: 'mcq',
+        id: 'cn-q-52',
+        prompt: 'Thời gian bảo quản thực phẩm phù hợp của phương pháp LÀM LẠNH (1°C – 7°C) thường là:',
+        options: ['3 – 7 ngày.', 'Vài tháng đến 1 năm.', 'Chỉ dưới 1 giờ.', '10 – 12 tháng.'],
+        answerIndex: 0,
+        points: 0.4,
+        explanation: 'Làm lạnh ở 1°C – 7°C giúp bảo quản thịt, cá, trái cây, rau củ trong khoảng 3 – 7 ngày.',
+      },
+      {
+        kind: 'mcq',
+        id: 'cn-q-53',
+        prompt: 'Phương pháp bảo quản nào làm bay hơi nước trong thực phẩm bằng nắng mặt trời hoặc máy sấy để ngăn vi khuẩn?',
+        options: ['Làm khô.', 'Đông lạnh.', 'Ướp muối.', 'Làm lạnh.'],
+        answerIndex: 0,
+        points: 0.4,
+        explanation: 'Làm khô (phơi nắng hoặc dùng máy sấy) lấy bớt nước giúp bảo quản nông sản, thủy – hải sản.',
+      },
+      {
+        kind: 'mcq',
+        id: 'cn-q-54',
+        prompt: 'Hạn chế của phương pháp chế biến thực phẩm bằng cách LUỘC là gì?',
+        options: [
+          'Một số vitamin dễ bị hòa tan trong nước.',
+          'Thực phẩm dễ bị cháy khét gây biến chất.',
+          'Món ăn chứa quá nhiều chất béo.',
+          'Không phù hợp với các loại rau củ.',
+        ],
+        answerIndex: 0,
+        points: 0.4,
+        explanation: 'Luộc đơn giản và phù hợp nhiều thực phẩm, nhưng hạn chế là một số vitamin dễ tan vào nước luộc.',
+      },
+      {
+        kind: 'mcq',
+        id: 'cn-q-55',
+        prompt: 'Phương pháp làm chín thực phẩm bằng sức nóng trực tiếp của nguồn nhiệt là phương pháp nào?',
+        options: ['Nướng.', 'Luộc.', 'Kho.', 'Rán.'],
+        answerIndex: 0,
+        points: 0.4,
+        explanation: 'Nướng dùng sức nóng trực tiếp (ưu điểm: hương vị hấp dẫn; hạn chế: dễ bị cháy, gây biến chất).',
+      },
+      {
+        kind: 'mcq',
+        id: 'cn-q-56',
+        prompt: 'Đặc điểm của phương pháp RÁN là gì?',
+        options: [
+          'Làm chín thực phẩm trong chất béo ở nhiệt độ cao; giòn ngậy nhưng nhiều chất béo.',
+          'Làm chín trong nước sôi; không chứa chất béo.',
+          'Làm lên men vi sinh không dùng nhiệt.',
+          'Làm chín trong lượng nước vừa phải với vị mặn đậm đà.',
+        ],
+        answerIndex: 0,
+        points: 0.4,
+        explanation: 'Rán làm chín trong chất béo ở nhiệt độ cao giúp món ăn giòn, ngậy nhưng hạn chế là nhiều chất béo.',
+      },
+      {
+        kind: 'mcq',
+        id: 'cn-q-57',
+        prompt: 'Hạn chế của phương pháp chế biến TRỘN HỖN HỢP (như rau trộn dầu giấm, nộm) là gì?',
+        options: [
+          'Cầu kì trong lựa chọn, bảo quản và chế biến.',
+          'Làm thực phẩm bị cháy đen.',
+          'Món ăn chứa quá nhiều dầu mỡ.',
+          'Mất hết màu sắc tự nhiên của rau củ.',
+        ],
+        answerIndex: 0,
+        points: 0.4,
+        explanation: 'Trộn hỗn hợp dễ làm và giữ màu sắc, mùi vị, dinh dưỡng nhưng đòi hỏi cầu kì trong lựa chọn, bảo quản, chế biến.',
+      },
+      {
+        kind: 'mcq',
+        id: 'cn-q-58',
+        prompt: 'Cơ chế và hạn chế của phương pháp MUỐI CHUA là gì?',
+        options: [
+          'Làm thực phẩm lên men vi sinh; nhiều muối gây hại cho cơ thể, chua quá không tốt cho dạ dày.',
+          'Làm chín bằng nhiệt độ cao; dễ gây cháy khét.',
+          'Dùng máy sấy làm bay hơi nước hoàn toàn.',
+          'Chiên trong nhiều dầu mỡ gây béo phì.',
+        ],
+        answerIndex: 0,
+        points: 0.4,
+        explanation: 'Muối chua nhờ lên men vi sinh kích thích vị giác, nhưng ăn quá mặn hoặc quá chua sẽ không tốt cho cơ thể và dạ dày.',
+      },
     ],
     trueFalses: [
       {
@@ -884,6 +1452,134 @@ export const congNgheSubject: SubjectStudy = {
             text: 'Rửa sạch rau xanh rồi mới cắt thái và không ngâm rau quá lâu giúp giữ lại nhiều vitamin.',
             answer: true,
             explanation: 'Cắt nhỏ trước khi rửa hoặc ngâm quá lâu sẽ làm các vitamin tan trong nước bị mất đi.',
+          },
+        ],
+      },
+      {
+        kind: 'true-false',
+        id: 'cn-tf-5',
+        prompt: 'Đánh giá các nhận định sau về đặc điểm kiến trúc nhà ở đặc trưng của Việt Nam:',
+        pointsPerStatement: 0.25,
+        statements: [
+          {
+            id: 'a',
+            text: 'Nhà ở nông thôn truyền thống thường có nhà chính 3 gian hoặc 5 gian, một số khu vực chức năng xây tách biệt.',
+            answer: true,
+            explanation: 'Đây là nét đặc trưng của nhà truyền thống nông thôn, các gian được phân chia bằng tường hoặc cột.',
+          },
+          {
+            id: 'b',
+            text: 'Nhà ở mặt phố thường xây nhiều tầng nhằm tiết kiệm đất, tận dụng chiều cao và có thể vừa ở vừa kinh doanh.',
+            answer: true,
+            explanation: 'Nhà mặt phố tận dụng ưu thế mặt tiền để kinh doanh và mở rộng không gian theo chiều cao.',
+          },
+          {
+            id: 'c',
+            text: 'Trong nhà chung cư, mọi gia đình đều dùng chung một phòng ngủ và không có căn hộ riêng.',
+            answer: false,
+            explanation: 'Chung cư có căn hộ riêng cho từng gia đình, chỉ dùng chung khu để xe, mua bán, sinh hoạt cộng đồng.',
+          },
+          {
+            id: 'd',
+            text: 'Nhà nổi có hệ thống phao dưới sàn giúp nhà nổi trên mặt nước và có thể di động hoặc cố định.',
+            answer: true,
+            explanation: 'Hệ thống phao là đặc điểm chính giúp nhà nổi tồn tại trên mặt nước.',
+          },
+        ],
+      },
+      {
+        kind: 'true-false',
+        id: 'cn-tf-6',
+        prompt: 'Đánh giá các nhận định sau về vật liệu làm nhà và các bước chính xây dựng nhà ở:',
+        pointsPerStatement: 0.25,
+        statements: [
+          {
+            id: 'a',
+            text: 'Vật liệu xây dựng ảnh hưởng đến tuổi thọ, chất lượng và tính thẩm mĩ của nhà ở.',
+            answer: true,
+            explanation: 'Lựa chọn vật liệu phù hợp giúp ngôi nhà bền đẹp và sử dụng lâu dài.',
+          },
+          {
+            id: 'b',
+            text: 'Gạch nung, thép, kính và thạch cao là các vật liệu tự nhiên có sẵn trong thiên nhiên.',
+            answer: false,
+            explanation: 'Đó là vật liệu nhân tạo; vật liệu tự nhiên là đất, đá, cát, gỗ, tre.',
+          },
+          {
+            id: 'c',
+            text: 'Thiết kế giúp chủ nhà hình dung ngôi nhà, đảm bảo kĩ thuật và chuẩn bị vật liệu, kinh phí.',
+            answer: true,
+            explanation: 'Thiết kế là bước chuẩn bị quan trọng đầu tiên trước khi thi công nhà ở.',
+          },
+          {
+            id: 'd',
+            text: 'Trát, sơn tường, lát nền và lắp đặt nội thất là các công việc thuộc giai đoạn hoàn thiện.',
+            answer: true,
+            explanation: 'Các công việc hoàn thiện tạo không gian sống đầy đủ công năng và tính thẩm mĩ.',
+          },
+        ],
+      },
+      {
+        kind: 'true-false',
+        id: 'cn-tf-7',
+        prompt: 'Đánh giá các nhận định sau về ngôi nhà thông minh và sử dụng năng lượng tiết kiệm, hiệu quả:',
+        pointsPerStatement: 0.25,
+        statements: [
+          {
+            id: 'a',
+            text: 'Hệ thống chiếu sáng trong ngôi nhà thông minh chỉ điều khiển bóng đèn, không điều khiển rèm cửa.',
+            answer: false,
+            explanation: 'Nhóm hệ thống chiếu sáng điều khiển cả thiết bị ánh sáng trong nhà lẫn rèm cửa.',
+          },
+          {
+            id: 'b',
+            text: 'Các thiết bị trong nhà thông minh có thể điều khiển từ xa qua ứng dụng và hoạt động theo thói quen người dùng.',
+            answer: true,
+            explanation: 'Đây là biểu hiện rõ nét của đặc điểm tiện ích trong ngôi nhà thông minh.',
+          },
+          {
+            id: 'c',
+            text: 'Cảnh báo mất an ninh, an toàn có thể thông qua đèn báo, chuông báo, tin nhắn hoặc cuộc gọi tự động.',
+            answer: true,
+            explanation: 'Các hình thức này giúp chủ nhà phát hiện sớm người lạ đột nhập, quên đóng cửa hoặc nguy cơ cháy nổ.',
+          },
+          {
+            id: 'd',
+            text: 'Dùng vật liệu cách nhiệt tốt và năng lượng mặt trời, năng lượng gió giúp tiết kiệm chi phí và bảo vệ môi trường.',
+            answer: true,
+            explanation: 'Tận dụng năng lượng tự nhiên và hạn chế thất thoát nhiệt là cách sử dụng năng lượng hiệu quả.',
+          },
+        ],
+      },
+      {
+        kind: 'true-false',
+        id: 'cn-tf-8',
+        prompt: 'Đánh giá các nhận định sau về ăn uống khoa học và phương pháp chế biến thực phẩm:',
+        pointsPerStatement: 0.25,
+        statements: [
+          {
+            id: 'a',
+            text: 'Mỗi ngày nên ăn 3 bữa chính cách nhau khoảng 4 – 5 giờ và uống tối thiểu 1,5 – 2 lít nước.',
+            answer: true,
+            explanation: 'Đây là thói quen ăn uống khoa học giúp tiêu hóa tốt và cung cấp đủ nước cho cơ thể.',
+          },
+          {
+            id: 'b',
+            text: 'Làm khô là làm bay hơi nước trong thực phẩm để bảo quản nông sản và thủy – hải sản.',
+            answer: true,
+            explanation: 'Có thể phơi nắng hoặc dùng máy sấy để lấy nước ra khỏi thực phẩm, ngăn vi khuẩn phát triển.',
+          },
+          {
+            id: 'c',
+            text: 'Nướng là phương pháp làm chín trong chất béo ở nhiệt độ cao nên món ăn thường rất giòn, ngậy.',
+            answer: false,
+            explanation: 'Đó là phương pháp rán; nướng là làm chín bằng sức nóng trực tiếp của nguồn nhiệt.',
+          },
+          {
+            id: 'd',
+            text: 'Ăn thực phẩm muối chua quá mặn hoặc quá chua sẽ gây hại cho cơ thể và không tốt cho dạ dày.',
+            answer: true,
+            explanation: 'Dù muối chua giúp kích thích vị giác, lạm dụng đồ quá mặn hoặc quá chua có hại cho sức khỏe.',
           },
         ],
       },
@@ -1086,6 +1782,179 @@ export const congNgheSubject: SubjectStudy = {
             label: 'Nêu đúng phương pháp chế biến của từng món (xào, nấu, luộc, rán, trộn hỗn hợp...)',
             weight: 1,
             keywords: ['phuong phap|che bien', 'xao|nau|luoc|ran|kho|hap|nuong|tron hon hop'],
+          },
+        ],
+      },
+      {
+        kind: 'essay',
+        id: 'cn-e-8',
+        tag: 'kien-thuc',
+        prompt:
+          'Em hãy nêu vai trò của nhà ở, kể tên các phần cấu tạo chính và các khu vực bố trí không gian bên trong nhà ở.',
+        points: 3,
+        hint: '3 vai trò; 7 phần cấu tạo (móng, sàn, khung, tường, mái, cửa ra vào, cửa sổ); 5 khu vực không gian (sinh hoạt chung, nghỉ ngơi, thờ cúng, nấu ăn, vệ sinh).',
+        sampleAnswer:
+          '- [[Vai trò của nhà ở]]: bảo vệ con người trước tác động xấu của [[thiên nhiên, xã hội]]; phục vụ [[nhu cầu sinh hoạt]] của cá nhân hoặc hộ gia đình; đem lại cảm giác [[thân thuộc, riêng tư]].\n- [[Cấu tạo chính]] (7 phần): [[móng nhà]], [[sàn nhà]], [[khung nhà]], [[tường nhà]], [[mái nhà]], [[cửa ra vào]], [[cửa sổ]].\n- [[Cách bố trí không gian]] (5 khu vực): [[sinh hoạt chung]], [[nghỉ ngơi]], [[thờ cúng]], [[nấu ăn]], [[vệ sinh]] (nhà ở còn mang tính [[vùng miền]]).',
+        rubric: [
+          {
+            label: 'Nêu 3 vai trò của nhà ở (bảo vệ, phục vụ sinh hoạt, thân thuộc/riêng tư)',
+            weight: 1,
+            keywords: ['bao ve|thien nhien', 'sinh hoat', 'rieng tu|than thuoc'],
+          },
+          {
+            label: 'Kể tên các phần cấu tạo chính (móng, sàn, khung, tường, mái, cửa ra vào, cửa sổ)',
+            weight: 1,
+            keywords: ['mong', 'san', 'khung|tuong', 'mai', 'cua'],
+          },
+          {
+            label: 'Kể tên 5 khu vực bố trí không gian bên trong nhà ở',
+            weight: 1,
+            keywords: ['sinh hoat chung', 'nghi ngoi', 'tho cung', 'nau an', 've sinh'],
+          },
+        ],
+      },
+      {
+        kind: 'essay',
+        id: 'cn-e-9',
+        tag: 'kien-thuc',
+        prompt:
+          'Em hãy nêu đặc điểm chính của các kiểu kiến trúc nhà ở đặc trưng tại Việt Nam: nhà ở nông thôn, nhà mặt phố, nhà chung cư, nhà sàn và nhà nổi.',
+        points: 3,
+        hint: 'Nông thôn (3–5 gian, tách biệt); Mặt phố (nhiều tầng, vừa ở vừa kinh doanh); Chung cư (căn hộ riêng + không gian chung); Nhà sàn (trên cột, 2 vùng trên/dưới sàn); Nhà nổi (hệ thống phao).',
+        sampleAnswer:
+          '- [[Nhà ở nông thôn]]: một số khu vực chức năng xây [[tách biệt]]; nhà chính [[3 gian hoặc 5 gian]], phân chia bằng tường hoặc cột.\n- [[Nhà ở mặt phố]]: xây [[nhiều tầng]] (tiết kiệm đất, tận dụng chiều cao), có thể [[vừa ở vừa kinh doanh]].\n- [[Nhà ở chung cư]]: gồm [[căn hộ riêng]] cho từng gia đình và [[không gian chung]] (để xe, mua bán, sinh hoạt cộng đồng).\n- [[Nhà sàn]]: dựng trên [[các cột phía trên mặt đất]]; [[phần sàn]] để sinh hoạt/nấu ăn/ở, [[phần dưới sàn]] cất công cụ lao động.\n- [[Nhà nổi]]: có [[hệ thống phao]] dưới sàn giúp nổi trên mặt nước, có thể [[di động hoặc cố định]].',
+        rubric: [
+          {
+            label: 'Đặc điểm nhà nông thôn (3/5 gian, tách biệt) & nhà mặt phố (nhiều tầng, kinh doanh)',
+            weight: 1,
+            keywords: ['3 gian|5 gian|ba gian|nam gian|tach biet', 'nhieu tang|kinh doanh|tiet kiem dat'],
+          },
+          {
+            label: 'Đặc điểm nhà chung cư (căn hộ riêng và không gian chung)',
+            weight: 0.75,
+            keywords: ['can ho|khong gian rieng', 'khong gian chung|de xe|sinh hoat cong dong'],
+          },
+          {
+            label: 'Đặc điểm nhà sàn (trên cột, 2 vùng) & nhà nổi (hệ thống phao)',
+            weight: 1.25,
+            keywords: ['cot|duoi san|cong cu lao dong', 'phao|mat nuoc|di dong'],
+          },
+        ],
+      },
+      {
+        kind: 'essay',
+        id: 'cn-e-10',
+        tag: 'kien-thuc',
+        prompt:
+          'Em hãy trình bày 3 bước chính trong quy trình xây dựng nhà ở (Thiết kế, Thi công thô, Hoàn thiện) và nêu lợi ích hoặc công việc chính của mỗi bước.',
+        points: 3,
+        hint: 'Thiết kế (hình dung, kĩ thuật, chuẩn bị vật liệu/kinh phí); Thi công thô (móng, khung/tường, cán nền, mái, khung cửa, điện nước); Hoàn thiện (trát/sơn, lát nền, lắp thiết bị điện nước, nội thất).',
+        sampleAnswer:
+          'Quy trình xây dựng nhà ở gồm 3 bước chính:\n1. [[Thiết kế]]: giúp chủ nhà [[hình dung]] ngôi nhà, đảm bảo [[yếu tố kĩ thuật]] vững chắc và cung cấp thông tin chuẩn bị [[vật liệu, kinh phí]].\n2. [[Thi công (thô)]]: hình thành khung ngôi nhà gồm [[làm móng]], làm khung/[[xây tường]], [[cán nền]], [[làm mái]], lắp khung cửa và hệ thống điện nước.\n3. [[Hoàn thiện]]: tạo không gian sống đủ công năng và thẩm mĩ gồm [[trát và sơn tường]], [[lát nền]], [[lắp đặt thiết bị điện nước]] và [[lắp đặt nội thất]].',
+        rubric: [
+          {
+            label: 'Bước Thiết kế và 3 lợi ích (hình dung, kĩ thuật, chuẩn bị vật liệu/kinh phí)',
+            weight: 1,
+            keywords: ['thiet ke', 'hinh dung|ki thuat|ky thuat|vat lieu|kinh phi'],
+          },
+          {
+            label: 'Bước Thi công thô và các công việc chính (móng, tường, cán nền, mái, khung cửa, điện nước)',
+            weight: 1,
+            keywords: ['thi cong', 'mong|tuong|can nen|mai|khung cua'],
+          },
+          {
+            label: 'Bước Hoàn thiện và các công việc chính (trát/sơn tường, lát nền, lắp thiết bị, nội thất)',
+            weight: 1,
+            keywords: ['hoan thien', 'son|trat|lat nen|thiet bi|noi that'],
+          },
+        ],
+      },
+      {
+        kind: 'essay',
+        id: 'cn-e-11',
+        tag: 'kien-thuc',
+        prompt:
+          'Ngôi nhà thông minh là gì? Kể tên các nhóm hệ thống thường lắp đặt và nêu những cách giúp sử dụng năng lượng tiết kiệm, hiệu quả trong gia đình.',
+        points: 3,
+        hint: 'Điều khiển tự động/bán tự động; 5 hệ thống (an ninh/an toàn, chiếu sáng, kiểm soát nhiệt độ, giải trí, thiết bị gia dụng); cách tiết kiệm năng lượng (ánh sáng tự nhiên, cách nhiệt, năng lượng gió/mặt trời...).',
+        sampleAnswer:
+          '- [[Ngôi nhà thông minh]] là ngôi nhà trang bị hệ thống điều khiển [[tự động hay bán tự động]] cho các thiết bị trong gia đình (đảm bảo [[tiện nghi]], [[an ninh – an toàn]], [[tiết kiệm năng lượng]]).\n- [[5 nhóm hệ thống]]: [[an ninh, an toàn]] (camera, khóa cửa, báo cháy); [[chiếu sáng]] (đèn, rèm cửa); [[kiểm soát nhiệt độ]] (điều hòa, quạt); [[giải trí]] (ti vi, âm thanh); [[điều khiển thiết bị gia dụng]] (tủ lạnh, máy giặt).\n- [[Cách tiết kiệm năng lượng]]: thiết kế [[thông thoáng]], tận dụng [[ánh sáng tự nhiên]]; dùng vật liệu [[cách nhiệt tốt]]; chọn thiết bị tiết kiệm điện; sử dụng [[năng lượng gió, mặt trời]]; dùng thiết bị đúng lúc, đúng chỗ.',
+        rubric: [
+          {
+            label: 'Khái niệm điều khiển tự động/bán tự động & 3 đặc điểm',
+            weight: 1,
+            keywords: ['tu dong|ban tu dong', 'tien nghi|an ninh|an toan|tiet kiem nang luong'],
+          },
+          {
+            label: 'Kể tên các nhóm hệ thống trong nhà thông minh (an ninh, chiếu sáng, nhiệt độ, giải trí, gia dụng)',
+            weight: 1,
+            keywords: ['an ninh|an toan', 'chieu sang', 'nhiet do', 'giai tri|gia dung'],
+          },
+          {
+            label: 'Nêu các cách sử dụng năng lượng tiết kiệm và hiệu quả trong gia đình',
+            weight: 1,
+            keywords: ['anh sang tu nhien|thong thoang', 'cach nhiet|mat troi|gio|dung luc|dung cho'],
+          },
+        ],
+      },
+      {
+        kind: 'essay',
+        id: 'cn-e-12',
+        tag: 'van-dung',
+        prompt:
+          'Thế nào là bữa ăn hợp lí? Em hãy nêu 4 thói quen ăn uống khoa học giúp cơ thể phát triển khỏe mạnh.',
+        points: 2,
+        hint: 'Bữa ăn hợp lí: đa dạng, tỉ lệ thích hợp, vừa đủ năng lượng & chất. 4 thói quen: ăn đúng bữa (3 bữa cách 4–5 giờ), ăn đúng cách (nhai kĩ, vui vẻ), ATVSTP, uống đủ nước (1,5–2 lít/ngày).',
+        sampleAnswer:
+          '- [[Bữa ăn hợp lí]]: kết hợp [[đa dạng]] thực phẩm cần thiết theo [[tỉ lệ thích hợp]], cung cấp [[vừa đủ]] năng lượng và chất dinh dưỡng cho cơ thể.\n- [[4 thói quen ăn uống khoa học]]:\n  1. [[Ăn đúng bữa]]: mỗi ngày [[3 bữa chính]], cách nhau khoảng [[4 – 5 giờ]].\n  2. [[Ăn đúng cách]]: tập trung [[nhai kĩ]], cảm nhận hương vị và tạo không khí thân mật, vui vẻ.\n  3. [[Đảm bảo an toàn vệ sinh thực phẩm]]: lựa chọn, bảo quản và chế biến cẩn thận, đúng cách.\n  4. [[Uống đủ nước]]: tối thiểu [[1,5 – 2 lít nước]] mỗi ngày.',
+        rubric: [
+          {
+            label: 'Khái niệm bữa ăn hợp lí (đa dạng, tỉ lệ thích hợp, vừa đủ)',
+            weight: 0.75,
+            keywords: ['da dang', 'ti le', 'vua du|nang luong'],
+          },
+          {
+            label: 'Ăn đúng bữa (3 bữa, cách 4–5 giờ) & ăn đúng cách (nhai kĩ, vui vẻ)',
+            weight: 0.75,
+            keywords: ['dung bua|3 bua|4|5 gio', 'nhai ki|nhai ky|dung cach'],
+          },
+          {
+            label: 'An toàn vệ sinh thực phẩm & uống đủ 1,5–2 lít nước/ngày',
+            weight: 0.5,
+            keywords: ['an toan ve sinh|ve sinh', '1,5|1.5|2 lit|uong du nuoc'],
+          },
+        ],
+      },
+      {
+        kind: 'essay',
+        id: 'cn-e-13',
+        tag: 'van-dung',
+        prompt:
+          'Em hãy nêu ưu điểm và hạn chế của 4 phương pháp chế biến thực phẩm có sử dụng nhiệt: Luộc, Kho, Nướng và Rán.',
+        points: 2,
+        hint: 'Luộc (đơn giản / mất vitamin tan trong nước); Kho (mềm đậm đà / lâu); Nướng (hấp dẫn / dễ cháy biến chất); Rán (giòn ngậy / nhiều chất béo).',
+        sampleAnswer:
+          '1. [[Luộc]] (làm chín trong nước): ưu điểm [[đơn giản, dễ làm]], phù hợp nhiều thực phẩm; hạn chế [[một số vitamin dễ bị hòa tan]].\n2. [[Kho]] (lượng nước vừa phải, vị mặn đậm đà): ưu điểm [[mềm, hương vị đậm đà]]; hạn chế [[thời gian lâu]].\n3. [[Nướng]] (sức nóng trực tiếp): ưu điểm [[hương vị hấp dẫn]]; hạn chế [[dễ bị cháy, gây biến chất]].\n4. [[Rán]] (trong chất béo nhiệt độ cao): ưu điểm [[giòn, ngậy]]; hạn chế [[nhiều chất béo]].',
+        rubric: [
+          {
+            label: 'Ưu điểm & hạn chế của Luộc',
+            weight: 0.5,
+            keywords: ['luoc', 'don gian|de lam|nhieu loai', 'vitamin|hoa tan'],
+          },
+          {
+            label: 'Ưu điểm & hạn chế của Kho',
+            weight: 0.5,
+            keywords: ['kho', 'mem|dam da', 'lau'],
+          },
+          {
+            label: 'Ưu điểm & hạn chế của Nướng',
+            weight: 0.5,
+            keywords: ['nuong', 'hap dan', 'chay|bien chat'],
+          },
+          {
+            label: 'Ưu điểm & hạn chế của Rán',
+            weight: 0.5,
+            keywords: ['ran', 'gion|ngay', 'chat beo'],
           },
         ],
       },

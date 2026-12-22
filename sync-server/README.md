@@ -50,8 +50,9 @@ Vì `mc.versehub.io` và `jolly.versehub.io` được mở qua Cloudflared, cổ
   - Mật khẩu: `6a01`
 - **Tự động đọc `.env.local` / `.env`**: Máy chủ tự động đọc các biến `ADMIN_USER`, `ADMIN_PASSWORD`, `AUTH_SECRET` (hoặc `PORTAL_USER`, `PORTAL_PASSWORD`, `MIGRATE_SECRET`) từ `.env.local` / `.env` ở thư mục gốc dự án (hoặc `sync-server/.env.local`) mà không cần cấu hình trùng lặp. Biến môi trường đặt trực tiếp trong shell luôn có độ ưu tiên cao nhất.
 - **Xác thực đẩy dữ liệu Jolly → MC (`X-Migrate-Key`)**:
-  - Mặc định được tạo từ `sha256(portalUser + ":" + portalPassword + ":" + authSecret)` hoặc lấy từ `MIGRATE_SECRET`.
-  - Khi Jolly và MC dùng cùng tài khoản/mật khẩu (hoặc cùng `MIGRATE_SECRET`), nút **🚀 Đẩy toàn bộ dữ liệu sang MC** tự động gửi header `X-Migrate-Key` để xác thực server-to-server.
+  - Khi **không** đặt `MIGRATE_SECRET`, khóa mặc định được tạo từ `sha256(portalUser + ":" + portalPassword + ":study-sync-migrate-v1")` — **độc lập hoàn toàn với `AUTH_SECRET`**. Nhờ vậy, máy MC (dù có `AUTH_SECRET` riêng trong `.env.local`) và máy Jolly (không có `.env.local`) vẫn tự khớp khóa miễn là dùng chung tài khoản/mật khẩu đăng nhập.
+  - Nếu 2 máy dùng khác mật khẩu, có thể đặt cùng một giá trị `MIGRATE_SECRET` trên cả MC và Jolly, hoặc nhập trực tiếp Khóa Migrate / mật khẩu MC vào ô **🔑 Khóa Migrate tùy chọn** trên giao diện Jolly.
+  - Khi đẩy dữ liệu, Jolly gửi khóa qua cả header `X-Migrate-Key` và trường `migrateKey` trong JSON body (phòng trường hợp proxy/redirect lọc header tùy chỉnh). Khi khởi động và khi có yêu cầu, máy chủ in log có thời gian kèm mã vân tay khóa 8 ký tự (`fp=...`, không bao giờ in mật khẩu/khóa gốc) và danh sách tệp `.env` đã nạp (`Env Loaded`).
 - **Phân quyền route**:
   - **Công khai (Public)**: `GET /` (hiển thị form đăng nhập, không nhúng dữ liệu học sinh), `OPTIONS /api/*`, `GET /api/health` (chỉ trả `{ ok, role, serverName }` khi chưa đăng nhập), `POST /api/study-sync` (bật CORS để trình duyệt tại `https://a01.versehub.io` tự động báo cáo lịch sử), và `/api/auth/*`.
   - **Yêu cầu cookie phiên đăng nhập (`study_portal_session`, HttpOnly)**: `GET /api/history`, `GET /api/attempt`, `GET /api/export`, `POST /api/device-label`, `POST /api/check-target`, `POST /api/migrate-to-mc`.
@@ -69,8 +70,8 @@ Vì `mc.versehub.io` và `jolly.versehub.io` được mở qua Cloudflared, cổ
 | `--target <url>` | `MIGRATE_TARGET` | `https://mc.versehub.io` | Địa chỉ máy MC đích khi đẩy dữ liệu từ Jolly |
 | — | `PORTAL_USER` / `ADMIN_USER` | `ad` | Tài khoản đăng nhập cổng quản trị |
 | — | `PORTAL_PASSWORD` / `ADMIN_PASSWORD` | `6a01` | Mật khẩu đăng nhập cổng quản trị |
-| — | `AUTH_SECRET` | *(default)* | Khóa ký HMAC cho cookie phiên `study_portal_session` |
-| — | `MIGRATE_SECRET` | `sha256(user:pass:secret)` | Khóa dùng chung (`X-Migrate-Key`) giữa Jolly và MC |
+| — | `AUTH_SECRET` | *(default)* | Khóa ký HMAC cho cookie phiên `study_portal_session` (độc lập với khóa Migrate) |
+| — | `MIGRATE_SECRET` | `sha256(user:pass:study-sync-migrate-v1)` | Khóa dùng chung (`X-Migrate-Key`) giữa Jolly và MC |
 
 Ví dụ chạy tùy chỉnh trên cổng và file riêng:
 ```bash

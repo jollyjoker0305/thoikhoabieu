@@ -34,17 +34,23 @@ const CHECK_TARGET_TIMEOUT_MS = 6_000;
  * Higher-priority files are loaded first.
  */
 function loadEnvFiles() {
+  if (process.env.SKIP_ENV_FILES === '1' || process.argv.includes('--no-env')) {
+    return [];
+  }
+
   const candidates = [
     path.join(__dirname, '.env.local'),
     path.join(__dirname, '.env'),
     path.join(REPO_ROOT, '.env.local'),
     path.join(REPO_ROOT, '.env'),
   ];
+  const loadedFiles = [];
 
   for (const filePath of candidates) {
     if (!fs.existsSync(filePath)) continue;
     try {
-      const content = fs.readFileSync(filePath, 'utf8');
+      const content = fs.readFileSync(filePath, 'utf8').replace(/^\uFEFF/, '');
+      loadedFiles.push(filePath);
       for (const rawLine of content.split(/\r?\n/)) {
         const line = rawLine.trim();
         if (!line || line.startsWith('#')) continue;
@@ -68,9 +74,11 @@ function loadEnvFiles() {
       // Ignore unreadable env files cleanly
     }
   }
+
+  return loadedFiles;
 }
 
-loadEnvFiles();
+const loadedEnvFiles = loadEnvFiles();
 
 function parseCliArgs(argv) {
   const args = {};
@@ -112,6 +120,15 @@ function sha256Hex(text) {
   return crypto.createHash('sha256').update(String(text)).digest('hex');
 }
 
+function keyFingerprint(key) {
+  return sha256Hex(`fp:${String(key)}`).slice(0, 8);
+}
+
+function formatLogTimestamp(date = new Date()) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+}
+
 function buildConfig() {
   const cli = parseCliArgs(process.argv.slice(2));
   const role = normalizeRole(cli.role || process.env.ROLE || 'mc');
@@ -133,11 +150,19 @@ function buildConfig() {
   const portalPassword = process.env.PORTAL_PASSWORD || process.env.ADMIN_PASSWORD || '6a01';
   const authSecret =
     process.env.AUTH_SECRET || process.env.MIGRATE_SECRET || 'sync-portal-default-secret-change-me';
-  const migrateSecret =
-    process.env.MIGRATE_SECRET || sha256Hex(`${portalUser}:${portalPassword}:${authSecret}`);
+
+  const explicitMigrateSecret = (process.env.MIGRATE_SECRET || '').trim();
+  const hasExplicitMigrateSecret = Boolean(explicitMigrateSecret);
+  const derivedMigrateSecret = sha256Hex(`${portalUser}:${portalPassword}:study-sync-migrate-v1`);
+  const migrateSecret = hasExplicitMigrateSecret ? explicitMigrateSecret : derivedMigrateSecret;
+  const legacyMigrateSecret = hasExplicitMigrateSecret
+    ? null
+    : sha256Hex(`${portalUser}:${portalPassword}:${authSecret}`);
+  const migrateKeyFp = keyFingerprint(migrateSecret);
 
   return {
     role,
+    roleTag: role.toUpperCase(),
     serverName,
     host,
     port,
@@ -146,12 +171,32 @@ function buildConfig() {
     portalUser,
     portalPassword,
     authSecret,
+    hasExplicitMigrateSecret,
     migrateSecret,
+    legacyMigrateSecret,
+    migrateKeyFp,
+    envLoaded: loadedEnvFiles,
     portalPath: path.join(__dirname, 'portal.html'),
   };
 }
 
 const config = buildConfig();
+
+function logInfo(message) {
+  console.log(`[${formatLogTimestamp()}] [${config.roleTag}] ${message}`);
+}
+
+function logWarn(message) {
+  console.warn(`[${formatLogTimestamp()}] [${config.roleTag}] ${message}`);
+}
+
+function logError(message, err) {
+  if (err !== undefined) {
+    console.error(`[${formatLogTimestamp()}] [${config.roleTag}] ${message}`, err);
+  } else {
+    console.error(`[${formatLogTimestamp()}] [${config.roleTag}] ${message}`);
+  }
+}
 
 // ---------------------------------------------------------------------------
 // Authentication & Session helpers (zero external dependencies)
@@ -245,15 +290,64 @@ function getAuthenticatedUser(req) {
   return verifySessionToken(cookies[SESSION_COOKIE]);
 }
 
-function hasValidMigrateKey(req) {
-  const raw = req.headers['x-migrate-key'];
-  if (typeof raw !== 'string' || !raw.trim()) return false;
-  return safeEqual(raw.trim(), config.migrateSecret);
+function verifyMigrateKeyValue(rawValue, sourceLabel = 'X-Migrate-Key') {
+  const provided = typeof rawValue === 'string' ? rawValue.trim() : '';
+
+  if (!provided) {
+    return {
+      ok: false,
+      provided: false,
+      reason: `missing ${sourceLabel}`,
+    };
+  }
+
+  if (safeEqual(provided, config.migrateSecret)) {
+    return { ok: true, provided: true, via: `${sourceLabel}:primary` };
+  }
+
+  if (!config.hasExplicitMigrateSecret) {
+    if (config.legacyMigrateSecret && safeEqual(provided, config.legacyMigrateSecret)) {
+      return { ok: true, provided: true, via: `${sourceLabel}:legacy` };
+    }
+    // Support optional UI migrateKey entered as MC's "user:password" or raw password when MIGRATE_SECRET is unset
+    if (
+      safeEqual(sha256Hex(`${provided}:study-sync-migrate-v1`), config.migrateSecret) ||
+      safeEqual(sha256Hex(`${config.portalUser}:${provided}:study-sync-migrate-v1`), config.migrateSecret)
+    ) {
+      return { ok: true, provided: true, via: `${sourceLabel}:credential` };
+    }
+  }
+
+  return {
+    ok: false,
+    provided: true,
+    reason: `${sourceLabel} mismatch (got fp=${keyFingerprint(provided)}, expected fp=${config.migrateKeyFp})`,
+  };
 }
 
-function requireSession(req, res) {
+function verifyMigrateKeyDetailed(req) {
+  const rawHeader = Array.isArray(req.headers['x-migrate-key'])
+    ? req.headers['x-migrate-key'][0]
+    : req.headers['x-migrate-key'];
+  const check = verifyMigrateKeyValue(rawHeader, 'X-Migrate-Key');
+  if (!check.provided) {
+    return {
+      ...check,
+      reason: 'missing X-Migrate-Key header',
+    };
+  }
+  return check;
+}
+
+function hasValidMigrateKey(req) {
+  return verifyMigrateKeyDetailed(req).ok;
+}
+
+function requireSession(req, res, pathname = '') {
   const user = getAuthenticatedUser(req);
   if (!user) {
+    const route = pathname || String(req.url || '/').split('?')[0];
+    logWarn(`${(req.method || 'GET').toUpperCase()} ${route} -> 401 unauthorized (missing or invalid session cookie)`);
     sendJson(res, 401, {
       ok: false,
       error: 'Vui lòng đăng nhập để truy cập chức năng này.',
@@ -866,7 +960,12 @@ async function handleRequest(req, res) {
   // PUBLIC (minimal): GET /api/health
   // Does NOT expose counts/data unless authenticated (session cookie or X-Migrate-Key).
   if (method === 'GET' && pathname === '/api/health') {
-    const isAuthed = Boolean(getAuthenticatedUser(req)) || hasValidMigrateKey(req);
+    const sessionUser = getAuthenticatedUser(req);
+    const keyCheck = verifyMigrateKeyDetailed(req);
+    const isAuthed = Boolean(sessionUser) || keyCheck.ok;
+    if (!isAuthed && keyCheck.provided) {
+      logWarn(`GET /api/health -> 200 (public only) ${keyCheck.reason}`);
+    }
     if (isAuthed) {
       sendJson(res, 200, {
         ok: true,
@@ -905,6 +1004,7 @@ async function handleRequest(req, res) {
     try {
       body = await readJsonBody(req, 16 * 1024);
     } catch (err) {
+      logWarn(`POST /api/auth/login -> ${err.statusCode || 400} invalid JSON body`);
       sendJson(res, err.statusCode || 400, { ok: false, error: 'Dữ liệu JSON không hợp lệ.' });
       return;
     }
@@ -913,6 +1013,7 @@ async function handleRequest(req, res) {
     const password = typeof body.password === 'string' ? body.password : '';
 
     if (!credentialsMatch(username, password)) {
+      logWarn(`POST /api/auth/login -> 401 invalid credentials for user="${sanitizeString(username, 64)}"`);
       sendJson(res, 401, {
         ok: false,
         error: 'Sai tài khoản hoặc mật khẩu.',
@@ -921,6 +1022,7 @@ async function handleRequest(req, res) {
     }
 
     const token = createSessionToken(config.portalUser);
+    logInfo(`POST /api/auth/login -> 200 user="${config.portalUser}"`);
     sendJson(
       res,
       200,
@@ -938,6 +1040,7 @@ async function handleRequest(req, res) {
   }
 
   if (method === 'POST' && pathname === '/api/auth/logout') {
+    logInfo('POST /api/auth/logout -> 200');
     sendJson(
       res,
       200,
@@ -955,7 +1058,9 @@ async function handleRequest(req, res) {
     try {
       body = await readJsonBody(req, MAX_SYNC_BODY_BYTES);
     } catch (err) {
-      sendJson(res, err.statusCode || 400, {
+      const status = err.statusCode || 400;
+      logWarn(`POST /api/study-sync -> ${status} reason=${err.message}`);
+      sendJson(res, status, {
         ok: false,
         error: err.statusCode === 413 ? 'Dữ liệu đồng bộ vượt quá giới hạn 15 MB.' : 'Dữ liệu JSON không hợp lệ.',
       });
@@ -964,6 +1069,7 @@ async function handleRequest(req, res) {
 
     const deviceId = sanitizeString(body.deviceId, 128);
     if (!deviceId || !body.progress || typeof body.progress !== 'object' || Array.isArray(body.progress)) {
+      logWarn(`POST /api/study-sync -> 400 missing deviceId or progress`);
       sendJson(res, 400, {
         ok: false,
         error: 'Thiếu deviceId hoặc progress hợp lệ.',
@@ -983,6 +1089,7 @@ async function handleRequest(req, res) {
     store.updatedAt = Date.now();
     saveStoreAtomic(config.dataFile, store);
 
+    logInfo(`POST /api/study-sync -> 200 device=${deviceId} added=${addedAttempts} total=${totalDeviceAttempts}`);
     sendJson(res, 200, {
       ok: true,
       role: config.role,
@@ -993,12 +1100,18 @@ async function handleRequest(req, res) {
     return;
   }
 
-  // SERVER-TO-SERVER PROTECTED: POST /api/migrate-receive (requires X-Migrate-Key OR valid session cookie)
+  // SERVER-TO-SERVER PROTECTED: POST /api/migrate-receive (requires X-Migrate-Key header, body.migrateKey fallback, OR valid session cookie)
   if (method === 'POST' && pathname === '/api/migrate-receive') {
-    if (!hasValidMigrateKey(req) && !getAuthenticatedUser(req)) {
+    const headerCheck = verifyMigrateKeyDetailed(req);
+    const sessionUser = headerCheck.ok ? null : getAuthenticatedUser(req);
+
+    // If X-Migrate-Key header was explicitly sent and did NOT match (and no session cookie), reject immediately.
+    if (headerCheck.provided && !headerCheck.ok && !sessionUser) {
+      logWarn(`POST /api/migrate-receive -> 401 ${headerCheck.reason}`);
       sendJson(res, 401, {
         ok: false,
         error: 'Không có quyền đẩy dữ liệu vào máy chủ này (thiếu hoặc sai X-Migrate-Key).',
+        reason: headerCheck.reason,
       });
       return;
     }
@@ -1007,15 +1120,36 @@ async function handleRequest(req, res) {
     try {
       body = await readJsonBody(req, MAX_MIGRATE_BODY_BYTES);
     } catch (err) {
-      sendJson(res, err.statusCode || 400, {
+      const status = err.statusCode || 400;
+      logWarn(`POST /api/migrate-receive -> ${status} reason=${err.message}`);
+      sendJson(res, status, {
         ok: false,
         error: err.statusCode === 413 ? 'Gói dữ liệu migrate quá lớn.' : 'Dữ liệu JSON không hợp lệ.',
       });
       return;
     }
 
+    let authVia = headerCheck.ok ? headerCheck.via : sessionUser ? 'session' : null;
+    if (!authVia) {
+      // Fallback for proxies/redirects that strip custom X-Migrate-Key headers
+      const bodyKeyCheck = verifyMigrateKeyValue(body?.migrateKey, 'body.migrateKey');
+      if (bodyKeyCheck.ok) {
+        authVia = bodyKeyCheck.via;
+      } else {
+        const reason = bodyKeyCheck.provided ? bodyKeyCheck.reason : 'missing X-Migrate-Key header';
+        logWarn(`POST /api/migrate-receive -> 401 ${reason}`);
+        sendJson(res, 401, {
+          ok: false,
+          error: 'Không có quyền đẩy dữ liệu vào máy chủ này (thiếu hoặc sai X-Migrate-Key).',
+          reason,
+        });
+        return;
+      }
+    }
+
     const rawDevices = body.devices;
     if (!rawDevices || typeof rawDevices !== 'object') {
+      logWarn('POST /api/migrate-receive -> 400 missing devices');
       sendJson(res, 400, { ok: false, error: 'Thiếu danh sách devices để đồng bộ.' });
       return;
     }
@@ -1045,26 +1179,37 @@ async function handleRequest(req, res) {
     store.updatedAt = Date.now();
     saveStoreAtomic(config.dataFile, store);
 
+    const fromLabel = sanitizeString(body.sourceRole || body.sourceServerName || 'unknown', 64) || 'unknown';
+    const batchTag =
+      Number.isInteger(body.batchIndex) && Number.isInteger(body.batchTotal)
+        ? ` batch=${body.batchIndex}/${body.batchTotal}`
+        : '';
+    const totalDevices = Object.keys(store.devices).length;
+    const totalAttempts = countAllAttempts(store);
+    logInfo(
+      `POST /api/migrate-receive -> 200 from=${fromLabel}${batchTag} via=${authVia} mergedDevices=${mergedDevices} addedAttempts=${addedAttempts} totalDevices=${totalDevices} totalAttempts=${totalAttempts}`,
+    );
+
     sendJson(res, 200, {
       ok: true,
       mergedDevices,
       addedAttempts,
-      totalDevices: Object.keys(store.devices).length,
-      totalAttempts: countAllAttempts(store),
+      totalDevices,
+      totalAttempts,
     });
     return;
   }
 
   // PROTECTED: GET /api/history
   if (method === 'GET' && pathname === '/api/history') {
-    if (!requireSession(req, res)) return;
+    if (!requireSession(req, res, pathname)) return;
     sendJson(res, 200, buildHistoryPayload(store));
     return;
   }
 
   // PROTECTED: GET /api/attempt?deviceId=...&attemptId=...
   if (method === 'GET' && pathname === '/api/attempt') {
-    if (!requireSession(req, res)) return;
+    if (!requireSession(req, res, pathname)) return;
     const deviceId = sanitizeString(reqUrl.searchParams.get('deviceId') || '', 128);
     const attemptId = sanitizeString(reqUrl.searchParams.get('attemptId') || '', 256);
 
@@ -1091,7 +1236,7 @@ async function handleRequest(req, res) {
 
   // PROTECTED: POST /api/device-label
   if (method === 'POST' && pathname === '/api/device-label') {
-    if (!requireSession(req, res)) return;
+    if (!requireSession(req, res, pathname)) return;
     let body;
     try {
       body = await readJsonBody(req, 64 * 1024);
@@ -1126,7 +1271,7 @@ async function handleRequest(req, res) {
 
   // PROTECTED: POST /api/check-target (helper for portal "Kiểm tra kết nối MC")
   if (method === 'POST' && pathname === '/api/check-target') {
-    if (!requireSession(req, res)) return;
+    if (!requireSession(req, res, pathname)) return;
     let body = {};
     try {
       body = await readJsonBody(req, 32 * 1024);
@@ -1136,15 +1281,15 @@ async function handleRequest(req, res) {
 
     const target = normalizeTargetUrl(body.targetUrl || config.migrateTarget);
     if (!isValidHttpUrl(target)) {
+      logWarn(`POST /api/check-target -> 400 invalid target="${target}"`);
       sendJson(res, 400, { ok: false, error: 'Địa chỉ máy đích (Target URL) không hợp lệ.' });
       return;
     }
 
-    const effectiveMigrateKey =
-      typeof body.migrateKey === 'string' && body.migrateKey.trim()
-        ? body.migrateKey.trim()
-        : config.migrateSecret;
+    const customKey = typeof body.migrateKey === 'string' && body.migrateKey.trim() ? body.migrateKey.trim() : '';
+    const effectiveMigrateKey = customKey || config.migrateSecret;
 
+    const startedAt = Date.now();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), CHECK_TARGET_TIMEOUT_MS);
     try {
@@ -1154,7 +1299,9 @@ async function handleRequest(req, res) {
         signal: controller.signal,
       });
       clearTimeout(timer);
+      const latencyMs = Date.now() - startedAt;
       if (!response.ok) {
+        logWarn(`POST /api/check-target -> 502 target=${target} upstreamStatus=${response.status} latency=${latencyMs}ms`);
         sendJson(res, 502, {
           ok: false,
           target,
@@ -1163,9 +1310,16 @@ async function handleRequest(req, res) {
         return;
       }
       const health = await response.json();
-      sendJson(res, 200, { ok: true, target, health });
-    } catch {
+      const authOk = typeof health?.deviceCount === 'number';
+      logInfo(
+        `POST /api/check-target -> 200 target=${target} remoteRole=${health?.role || 'unknown'} auth=${authOk ? 'ok' : 'mismatch'} latency=${latencyMs}ms`,
+      );
+      sendJson(res, 200, { ok: true, target, health, authOk });
+    } catch (err) {
       clearTimeout(timer);
+      const latencyMs = Date.now() - startedAt;
+      const errMsg = err?.name === 'AbortError' ? 'timeout' : err?.message || 'fetch failed';
+      logWarn(`POST /api/check-target -> 502 target=${target} latency=${latencyMs}ms error=${errMsg}`);
       sendJson(res, 502, {
         ok: false,
         target,
@@ -1177,30 +1331,37 @@ async function handleRequest(req, res) {
 
   // PROTECTED: POST /api/migrate-to-mc
   if (method === 'POST' && pathname === '/api/migrate-to-mc') {
-    if (!requireSession(req, res)) return;
+    if (!requireSession(req, res, pathname)) return;
     let body = {};
     try {
       body = await readJsonBody(req, 32 * 1024);
     } catch (err) {
+      logWarn(`POST /api/migrate-to-mc -> ${err.statusCode || 400} invalid JSON body`);
       sendJson(res, err.statusCode || 400, { ok: false, error: 'Dữ liệu JSON không hợp lệ.' });
       return;
     }
 
     const target = normalizeTargetUrl(body.targetUrl || config.migrateTarget);
     if (!isValidHttpUrl(target)) {
+      logWarn(`POST /api/migrate-to-mc -> 400 invalid target="${target}"`);
       sendJson(res, 400, { ok: false, error: 'Địa chỉ máy đích (Target URL) không hợp lệ.' });
       return;
     }
 
-    const effectiveMigrateKey =
-      typeof body.migrateKey === 'string' && body.migrateKey.trim()
-        ? body.migrateKey.trim()
-        : config.migrateSecret;
+    const customKey = typeof body.migrateKey === 'string' && body.migrateKey.trim() ? body.migrateKey.trim() : '';
+    const effectiveMigrateKey = customKey || config.migrateSecret;
+    const keySource = customKey ? 'ui-override' : config.hasExplicitMigrateSecret ? 'env-secret' : 'derived';
 
     const clearAfterMigrate = body.clearAfterMigrate === true;
     const migrationStartedAt = Date.now();
+    const localDevices = Object.keys(store.devices).length;
+    const localAttempts = countAllAttempts(store);
     const batches = buildMigrationBatches(store, migrationStartedAt);
     const totalBatches = batches.length;
+
+    logInfo(
+      `POST /api/migrate-to-mc START target=${target} devices=${localDevices} attempts=${localAttempts} batches=${totalBatches} keySource=${keySource} keyFp=${keyFingerprint(effectiveMigrateKey)}`,
+    );
 
     let batchesSent = 0;
     let totalAddedAttempts = 0;
@@ -1227,12 +1388,18 @@ async function handleRequest(req, res) {
             migratedAt: migrationStartedAt,
             batchIndex: i + 1,
             batchTotal: totalBatches,
+            migrateKey: effectiveMigrateKey,
             devices: batch.devices,
           }),
           signal: controller.signal,
         });
-      } catch {
+        if (response.redirected) {
+          logWarn(`POST /api/migrate-to-mc batch ${i + 1}/${totalBatches} redirected -> ${response.url}`);
+        }
+      } catch (err) {
         clearTimeout(timer);
+        const errMsg = err?.name === 'AbortError' ? 'timeout' : err?.message || 'fetch failed';
+        logWarn(`POST /api/migrate-to-mc batch ${i + 1}/${totalBatches} -> FAILED HTTP 502 reason=${errMsg}`);
         const partialNote =
           batchesSent > 0
             ? ` Đã chuyển thành công ${batchesSent}/${totalBatches} đợt (thêm ${totalAddedAttempts} lượt) trước khi gián đoạn; dữ liệu trên Jolly vẫn được giữ nguyên để đẩy lại.`
@@ -1249,7 +1416,23 @@ async function handleRequest(req, res) {
       }
 
       if (response.status === 401 || response.status === 403) {
-        clearTimeout(timer);
+        let remoteErr = null;
+        try {
+          remoteErr = await response.json();
+        } catch {
+          remoteErr = null;
+        } finally {
+          clearTimeout(timer);
+        }
+        const upstreamReason =
+          typeof remoteErr?.reason === 'string' && remoteErr.reason.trim()
+            ? remoteErr.reason.trim()
+            : typeof remoteErr?.error === 'string' && remoteErr.error.trim()
+              ? remoteErr.error.trim()
+              : 'unauthorized';
+        logWarn(
+          `POST /api/migrate-to-mc batch ${i + 1}/${totalBatches} -> FAILED HTTP ${response.status} reason=${upstreamReason}`,
+        );
         const partialNote =
           batchesSent > 0
             ? ` Đã chuyển thành công ${batchesSent}/${totalBatches} đợt trước khi bị từ chối ở đợt ${i + 1}/${totalBatches}; dữ liệu trên Jolly vẫn được giữ nguyên.`
@@ -1258,16 +1441,18 @@ async function handleRequest(req, res) {
           ok: false,
           target,
           upstreamStatus: response.status,
+          upstreamReason,
           batchesSent,
           totalBatches,
           addedAttempts: totalAddedAttempts,
-          error: `MC (${target}) từ chối xác thực migrate. Hãy kiểm tra MIGRATE_SECRET hoặc tài khoản/mật khẩu giữa Jolly và MC.${partialNote}`,
+          error: `MC (${target}) từ chối xác thực migrate (HTTP ${response.status}). Hãy kiểm tra PORTAL_USER/PORTAL_PASSWORD hoặc đặt cùng MIGRATE_SECRET giữa Jolly và MC.${partialNote}`,
         });
         return;
       }
 
       if (!response.ok) {
         clearTimeout(timer);
+        logWarn(`POST /api/migrate-to-mc batch ${i + 1}/${totalBatches} -> FAILED HTTP ${response.status}`);
         const partialNote =
           batchesSent > 0
             ? ` Đã chuyển thành công ${batchesSent}/${totalBatches} đợt (thêm ${totalAddedAttempts} lượt) trước khi gặp lỗi ở đợt ${i + 1}/${totalBatches}; dữ liệu trên Jolly vẫn được giữ nguyên.`
@@ -1289,6 +1474,7 @@ async function handleRequest(req, res) {
         remote = await response.json();
       } catch {
         clearTimeout(timer);
+        logWarn(`POST /api/migrate-to-mc batch ${i + 1}/${totalBatches} -> FAILED HTTP 502 reason=invalid JSON response`);
         const partialNote =
           batchesSent > 0
             ? ` Đã chuyển thành công ${batchesSent}/${totalBatches} đợt trước khi gặp phản hồi lỗi ở đợt ${i + 1}/${totalBatches}; dữ liệu trên Jolly vẫn được giữ nguyên.`
@@ -1307,6 +1493,7 @@ async function handleRequest(req, res) {
       }
 
       if (!remote || remote.ok !== true) {
+        logWarn(`POST /api/migrate-to-mc batch ${i + 1}/${totalBatches} -> FAILED HTTP 502 reason=remote ok!==true`);
         const partialNote =
           batchesSent > 0
             ? ` Đã chuyển thành công ${batchesSent}/${totalBatches} đợt trước khi gián đoạn ở đợt ${i + 1}/${totalBatches}; dữ liệu trên Jolly vẫn được giữ nguyên.`
@@ -1329,6 +1516,9 @@ async function handleRequest(req, res) {
       for (const devId of Object.keys(batch.devices)) {
         migratedDeviceIds.add(devId);
       }
+      logInfo(
+        `POST /api/migrate-to-mc batch ${i + 1}/${totalBatches} -> HTTP 200 mergedDevices=${remote.mergedDevices ?? 0} addedAttempts=${remote.addedAttempts ?? 0}`,
+      );
     }
 
     const migratedAt = Date.now();
@@ -1338,6 +1528,10 @@ async function handleRequest(req, res) {
       store.devices = {};
     }
     saveStoreAtomic(config.dataFile, store);
+
+    logInfo(
+      `POST /api/migrate-to-mc DONE target=${target} batches=${batchesSent}/${totalBatches} mergedDevices=${migratedDeviceIds.size} addedAttempts=${totalAddedAttempts} remoteTotal=${lastTotalAttempts} clearedLocal=${clearAfterMigrate} duration=${migratedAt - migrationStartedAt}ms`,
+    );
 
     sendJson(res, 200, {
       ok: true,
@@ -1355,7 +1549,7 @@ async function handleRequest(req, res) {
 
   // PROTECTED: GET /api/export
   if (method === 'GET' && pathname === '/api/export') {
-    if (!requireSession(req, res)) return;
+    if (!requireSession(req, res, pathname)) return;
     setCorsHeaders(res);
     const filename = `lop-6a01-${config.role}-history-${formatExportTimestamp()}.json`;
     const payload = JSON.stringify(
@@ -1382,7 +1576,7 @@ async function handleRequest(req, res) {
 
 const server = http.createServer((req, res) => {
   handleRequest(req, res).catch((err) => {
-    console.error('[sync-server] Unhandled request error:', err);
+    logError('Unhandled request error:', err);
     if (!res.headersSent) {
       sendJson(res, 500, { ok: false, error: 'Lỗi máy chủ nội bộ.' });
     } else {
@@ -1392,21 +1586,26 @@ const server = http.createServer((req, res) => {
 });
 
 server.listen(config.port, config.host, () => {
+  const envSummary = `[${config.envLoaded.join(', ')}]`;
+  const keyMode = config.hasExplicitMigrateSecret ? 'explicit (MIGRATE_SECRET)' : 'derived (user:pass)';
   console.log('==============================================================');
   console.log(`  Lớp 6A01 — Sync Server (${config.serverName})`);
   console.log(`  Role          : ${config.role}`);
   console.log(`  Portal URL    : http://localhost:${config.port}`);
   console.log(`  Portal Auth   : enabled (user: ${config.portalUser})`);
+  console.log(`  Env Loaded    : ${envSummary}`);
+  console.log(`  Migrate Key   : ${keyMode} [fp=${config.migrateKeyFp}]`);
   console.log(`  Data File     : ${config.dataFile}`);
   if (config.role === 'jolly') {
     console.log(`  Migrate Target: ${config.migrateTarget}`);
   }
   console.log(`  Loaded        : ${Object.keys(store.devices).length} devices, ${countAllAttempts(store)} attempts`);
   console.log('==============================================================');
+  logInfo(`Listening on http://${config.host}:${config.port} (portalUser=${config.portalUser}, envFilesLoaded=${envSummary}, keyFp=${config.migrateKeyFp})`);
 });
 
 function shutdown(signal) {
-  console.log(`\n[sync-server] Received ${signal}, shutting down cleanly...`);
+  logInfo(`Received ${signal}, shutting down cleanly...`);
   server.close(() => {
     process.exit(0);
   });

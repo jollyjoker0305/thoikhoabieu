@@ -411,6 +411,32 @@
       border: 1px solid rgba(2, 132, 199, 0.28);
     }
 
+    .status-banner.warn {
+      background: var(--amber-soft);
+      color: #92400e;
+      border: 1px solid rgba(217, 119, 6, 0.35);
+    }
+
+    details.migrate-key-details {
+      margin-top: 10px;
+      padding: 8px 12px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.72);
+      border: 1px dashed rgba(23, 55, 90, 0.22);
+    }
+
+    details.migrate-key-details > summary {
+      cursor: pointer;
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--ink-soft);
+      user-select: none;
+    }
+
+    details.migrate-key-details[open] > summary {
+      margin-bottom: 8px;
+    }
+
     /* Devices grid */
     .devices-grid {
       display: grid;
@@ -1494,6 +1520,13 @@
             <button id="btnCheckMc" class="btn" type="button">🔍 Kiểm tra kết nối MC</button>
             <button id="btnMigrateToMc" class="btn btn-migrate" type="button">🚀 Đẩy toàn bộ dữ liệu sang MC</button>
           </div>
+          <details id="migrateKeyDetails" class="migrate-key-details">
+            <summary>🔑 Khóa Migrate tùy chọn (chỉ cần nếu 2 máy khác mật khẩu / MIGRATE_SECRET)</summary>
+            <div class="field">
+              <label for="migrateKeyInput">Khóa Migrate / Mật khẩu MC (tùy chọn)</label>
+              <input id="migrateKeyInput" class="input" type="password" autocomplete="off" placeholder="Khóa Migrate (để trống nếu 2 máy dùng chung tài khoản/mật khẩu)" />
+            </div>
+          </details>
           <label class="checkbox-row">
             <input id="chkClearAfter" type="checkbox" />
             <span>Xóa bản tạm trên Jolly sau khi đẩy thành công</span>
@@ -1541,24 +1574,36 @@
       async function handleCheckMc() {
         const btn = $('btnCheckMc');
         const targetUrl = ($('migrateTargetInput')?.value || '').trim();
+        const migrateKey = ($('migrateKeyInput')?.value || '').trim();
+        const reqBody = migrateKey ? { targetUrl, migrateKey } : { targetUrl };
         btn.disabled = true;
         showMigrateStatus('info', '⏳ Đang kiểm tra kết nối tới máy chủ MC...');
         try {
           const res = await apiFetch('/api/check-target', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ targetUrl })
+            body: JSON.stringify(reqBody)
           });
           const data = await res.json();
           if (res.ok && data.ok) {
             const h = data.health || {};
-            const statsNote = h.deviceCount !== undefined
-              ? ` — Hiện có <b>${escapeHtml(h.deviceCount)}</b> thiết bị và <b>${escapeHtml(h.attemptCount ?? 0)}</b> lượt làm bài.`
-              : ' — Máy chủ đang hoạt động.';
-            showMigrateStatus(
-              'ok',
-              `✅ Kết nối thành công tới <b>${escapeHtml(h.serverName || data.target)}</b> (${escapeHtml(data.target)})${statsNote}`
-            );
+            if (data.authOk === false) {
+              const detailsEl = $('migrateKeyDetails');
+              if (detailsEl) detailsEl.open = true;
+              showMigrateStatus(
+                'warn',
+                `⚠️ Đã kết nối tới <b>${escapeHtml(h.serverName || data.target)}</b> (${escapeHtml(data.target)}), nhưng <b>khóa Migrate chưa khớp</b>.<br>` +
+                `Hãy kiểm tra <code>PORTAL_USER</code>/<code>PORTAL_PASSWORD</code> giữa 2 máy, đặt cùng <code>MIGRATE_SECRET</code>, hoặc nhập Khóa Migrate / mật khẩu MC vào ô ở trên (xem log terminal trên MC).`
+              );
+            } else {
+              const statsNote = h.deviceCount !== undefined
+                ? ` — Hiện có <b>${escapeHtml(h.deviceCount)}</b> thiết bị và <b>${escapeHtml(h.attemptCount ?? 0)}</b> lượt làm bài.`
+                : ' — Máy chủ đang hoạt động.';
+              showMigrateStatus(
+                'ok',
+                `✅ Kết nối &amp; xác thực thành công tới <b>${escapeHtml(h.serverName || data.target)}</b> (${escapeHtml(data.target)})${statsNote}`
+              );
+            }
           } else {
             showMigrateStatus('err', `❌ ${escapeHtml(data.error || 'Không thể kết nối tới máy chủ MC.')}`);
           }
@@ -1573,6 +1618,7 @@
       async function handleMigrateToMc() {
         const btn = $('btnMigrateToMc');
         const targetUrl = ($('migrateTargetInput')?.value || '').trim();
+        const migrateKey = ($('migrateKeyInput')?.value || '').trim();
         const clearAfterMigrate = Boolean($('chkClearAfter')?.checked);
 
         if (clearAfterMigrate) {
@@ -1586,10 +1632,13 @@
         showMigrateStatus('info', '🚀 Đang gửi dữ liệu theo từng đợt sang máy chủ MC...');
 
         try {
+          const reqBody = migrateKey
+            ? { targetUrl, clearAfterMigrate, migrateKey }
+            : { targetUrl, clearAfterMigrate };
           const res = await apiFetch('/api/migrate-to-mc', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ targetUrl, clearAfterMigrate })
+            body: JSON.stringify(reqBody)
           });
           const data = await res.json();
           if (res.ok && data.ok) {
@@ -1606,6 +1655,19 @@
               `Lúc ${escapeHtml(formatDateTime(data.migratedAt))}.${clearedText}`
             );
             await loadHistory();
+          } else if (data.upstreamStatus === 401 || data.upstreamStatus === 403) {
+            const detailsEl = $('migrateKeyDetails');
+            if (detailsEl) detailsEl.open = true;
+            const reasonLine = data.upstreamReason
+              ? `<br><span class="muted">Chi tiết từ MC: <code>${escapeHtml(data.upstreamReason)}</code></span>`
+              : '';
+            showMigrateStatus(
+              'err',
+              `❌ <b>MC từ chối xác thực Migrate (HTTP ${escapeHtml(data.upstreamStatus)}).</b><br>` +
+              `Hãy kiểm tra lại <code>PORTAL_USER</code> / <code>PORTAL_PASSWORD</code> (hoặc <code>ADMIN_USER</code> / <code>ADMIN_PASSWORD</code>) giữa MC và Jolly, ` +
+              `hoặc đặt cùng <code>MIGRATE_SECRET</code> trên cả 2 máy (hoặc nhập Khóa Migrate / mật khẩu MC vào ô tùy chọn ở trên). ` +
+              `Mở cửa sổ terminal của MC để xem log lý do từ chối và mã khóa (<code>fp=...</code>).${reasonLine}`
+            );
           } else {
             showMigrateStatus('err', `❌ ${escapeHtml(data.error || 'Đẩy dữ liệu thất bại.')}`);
           }

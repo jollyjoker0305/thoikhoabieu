@@ -1,10 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useRef } from 'react';
 import Link from 'next/link';
 import { Poster } from '@/components/poster';
 import { SiteNav } from '@/components/site-nav';
-import { loadChecklistMemory, starterChecklist, visibleChecklist } from '@/lib/checklist';
 import { studySubjects } from '@/lib/study-data';
 import type { ScheduleDoc } from '@/lib/types';
 
@@ -44,14 +43,7 @@ export function HomeScene({ schedule }: { schedule: ScheduleDoc }) {
               </div>
             </div>
           </section>
-          <Link href="/thu-ho" className="scene-card scene-card-wide scene-thu-ho-card">
-            <div className="scene-card-foot">
-              <h2>Thu hộ Toán TA</h2>
-              <span className="scene-study-cta">Quét mã QR →</span>
-            </div>
-            <p className="scene-thu-ho-meta">46 học sinh • 120.000đ/tháng • Quét mã VietQR</p>
-          </Link>
-          <Link href="/thoi-khoa-bieu" className="scene-card">
+          <Link href="/thoi-khoa-bieu" className="scene-card scene-card-wide">
             <div className="scene-card-foot">
               <h2>Thời khóa biểu</h2>
               <span>Mở</span>
@@ -72,47 +64,8 @@ export function HomeScene({ schedule }: { schedule: ScheduleDoc }) {
               </div>
             </div>
           </Link>
-          <Link href="/bang" className="scene-card">
-            <div className="scene-card-foot">
-              <h2>Danh sách việc</h2>
-              <span>Mở</span>
-            </div>
-            <ChecklistPreview />
-          </Link>
         </div>
       </main>
-    </div>
-  );
-}
-
-function ChecklistPreview() {
-  const [lines, setLines] = useState(() =>
-    starterChecklist.slice(0, 5).map((item) => ({ id: item.id, text: item.text, done: false })),
-  );
-
-  useEffect(() => {
-    const memory = loadChecklistMemory();
-    const done = new Set(memory.done);
-    setLines(
-      visibleChecklist(memory)
-        .slice(0, 5)
-        .map((item) => ({
-          id: item.id,
-          text: memory.overrides[item.id] ?? item.text,
-          done: done.has(item.id),
-        })),
-    );
-  }, []);
-
-  return (
-    <div className="scene-list-preview" aria-hidden="true">
-      {lines.length === 0 ? <p>Danh sách trống</p> : null}
-      {lines.map((line) => (
-        <div className={line.done ? 'scene-line done' : 'scene-line'} key={line.id}>
-          <span />
-          <p>{line.text}</p>
-        </div>
-      ))}
     </div>
   );
 }
