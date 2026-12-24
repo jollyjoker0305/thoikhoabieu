@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 190" role="img" aria-label="Avoid contamination: Wash your hands before eating, drinking or smoking">
+  <rect x="4" y="4" width="352" height="182" rx="10" fill="#f3f4f6" stroke="#1f2937" stroke-width="4"/>
+  <rect x="14" y="14" width="332" height="58" rx="6" fill="#1f2937"/>
+  <text x="180" y="39" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="800" fill="#ffffff" letter-spacing="1">AVOID</text>
+  <text x="180" y="63" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="21" font-weight="800" fill="#ffffff" letter-spacing="1">CONTAMINATION</text>
+  <text x="115" y="100" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="800" fill="#111827">WASH YOUR</text>
+  <text x="115" y="118" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="800" fill="#111827">HANDS</text>
+  <text x="115" y="136" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="800" fill="#111827">BEFORE</text>
+  <text x="115" y="154" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="700" fill="#111827">EATING, DRINKING</text>
+  <text x="115" y="170" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="13" font-weight="700" fill="#111827">OR SMOKING</text>
+  <g transform="translate(222,86)" fill="none" stroke="#1f2937" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M58 6 H76 V18 H62 Q52 18 52 28"/>
+    <path d="M44 28 L42 46 M52 30 L52 50 M60 28 L62 46" stroke="#0284c7" stroke-width="3" stroke-dasharray="3 4"/>
+    <path d="M16 62 L38 50 L62 60 L48 74 Z" fill="#cbd5e1"/>
+    <path d="M84 56 L60 48 L44 62 L58 76 Z" fill="#94a3b8"/>
+    <path d="M22 76 H86" stroke-width="3"/>
+  </g>
+</svg>

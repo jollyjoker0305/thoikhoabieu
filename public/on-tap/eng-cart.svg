@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 190" role="img" aria-label="Notice: Please return your shopping cart here">
+  <rect x="4" y="4" width="352" height="182" rx="10" fill="#e5e7eb" stroke="#374151" stroke-width="4"/>
+  <rect x="14" y="14" width="332" height="48" rx="6" fill="#374151"/>
+  <text x="180" y="48" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="32" font-weight="800" fill="#f9fafb" letter-spacing="2">NOTICE</text>
+  <g transform="translate(34,82)" fill="none" stroke="#1f2937" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M6 12 H24 L36 60 H84 L96 24 H30"/>
+    <circle cx="44" cy="76" r="6" fill="#1f2937"/>
+    <circle cx="78" cy="76" r="6" fill="#1f2937"/>
+    <circle cx="52" cy="70" r="40" stroke="#1f2937" stroke-width="3" opacity="0.25"/>
+  </g>
+  <text x="234" y="108" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#111827">PLEASE RETURN YOUR</text>
+  <text x="234" y="128" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="14" font-weight="700" fill="#111827">SHOPPING CART</text>
+  <text x="234" y="162" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="28" font-weight="900" fill="#111827" letter-spacing="1">HERE</text>
+</svg>
