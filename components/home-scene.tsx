@@ -64,6 +64,15 @@ export function HomeScene({ schedule }: { schedule: ScheduleDoc }) {
               </div>
             </div>
           </Link>
+          <Link href="/thu-ho" className="scene-card scene-card-wide">
+            <div className="scene-card-foot">
+              <h2>Thu hộ tiền vệ sinh</h2>
+              <span>Mở</span>
+            </div>
+            <div className="scene-study-preview">
+              <p>Lớp 6A01 • 47 học sinh • Đồng mức 53.192đ / học sinh. Chọn tên để lấy mã VietQR tự động.</p>
+            </div>
+          </Link>
         </div>
       </main>
     </div>

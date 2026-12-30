@@ -22,9 +22,9 @@ const VALID_LOG_STATUSES: ReadonlySet<string> = new Set<ThuHoWebhookLogStatus>([
   'dismissed',
 ]);
 
-const FILE = path.join(process.cwd(), 'data', 'thu-ho.json');
-export const BLOB_PREFIX = 'thu-ho/state-';
-export const LEGACY_BLOB_PATH = 'thu-ho.json';
+const FILE = path.join(process.cwd(), 'data', 'thu-ho-vesinh.json');
+export const BLOB_PREFIX = 'thu-ho-vesinh/state-';
+export const LEGACY_BLOB_PATH = 'thu-ho-vesinh.json';
 const KEEP_BLOB_VERSIONS = 5;
 
 type BlobAccess = 'public' | 'private';
@@ -344,17 +344,7 @@ async function loadFromBlob(): Promise<ThuHoDoc | null> {
     }
   }
 
-  // Seamless one-time fallback to legacy overwritten pathname if no versioned blob exists yet.
-  try {
-    const legacyText = await readBlobText(LEGACY_BLOB_PATH);
-    if (legacyText) {
-      const parsed = parseThuHoDoc(JSON.parse(legacyText));
-      if (parsed) return parsed;
-    }
-  } catch {
-    // No legacy blob yet.
-  }
-
+  // New phase starts clean; do not fall back to previous phase blobs.
   return null;
 }
 

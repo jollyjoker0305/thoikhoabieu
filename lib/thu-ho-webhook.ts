@@ -6,10 +6,10 @@ import {
 import { THU_HO_BANK, stripVietnameseDiacritics } from './vietqr';
 
 export const DEFAULT_WEBHOOK_SECRET = 'andnothoo';
-export const VALID_FEE_AMOUNTS: ReadonlySet<number> = new Set([120_000, 240_000, 360_000, 480_000]);
+export const VALID_FEE_AMOUNTS: ReadonlySet<number> = new Set([53_192]);
 
 const CONTEXT_RE =
-  /\b(6a01|toanta|toan\s*ta|toan|tieng\s*anh|ta|hoc|hp|nop|dong\s*tien|ck|lop|con|thang)\b/i;
+  /\b(6a01|vesinh|ve\s*sinh|vs|nop|dong\s*tien|ck|lop|con)\b/i;
 
 const MASKED_ACCOUNT_RE = /^09[0-9xX*]+542$/;
 
@@ -245,7 +245,7 @@ export function matchStudentFromNote(
   if (tier1.length === 1) return { kind: 'unique', student: tier1[0], tier: 1 };
   if (tier1.length > 1) return { kind: 'ambiguous', students: tier1, tier: 1 };
 
-  // Tier 2: Unique last-3-word suffix across all 46 students + (hasContext OR exact amount)
+  // Tier 2: Unique last-3-word suffix across all 47 students + (hasContext OR exact amount)
   const tier2 = INDEXED_STUDENTS.filter(
     (entry) =>
       entry.suffix3 !== null &&

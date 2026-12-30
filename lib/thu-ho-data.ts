@@ -1,9 +1,12 @@
 import { THU_HO_BANK, formatTransferContent, stripVietnameseDiacritics } from './vietqr';
 
-export const FEE_PER_MONTH = 120_000;
-export const THU_HO_MONTHS = [9, 10, 11, 12] as const;
+export const THU_HO_PHASE_ID = 'vesinh';
+export const THU_HO_PHASE_LABEL = 'Tiền vệ sinh';
+export const THU_HO_TRANSFER_SUFFIX = 'VeSinh';
+export const FEE_PER_MONTH = 53_192;
+export const THU_HO_MONTHS = [] as const;
 
-export type ThuHoMonth = (typeof THU_HO_MONTHS)[number];
+export type ThuHoMonth = number;
 
 export interface ThuHoStudentDef {
   id: string;
@@ -129,6 +132,7 @@ const SHEET_T9 = [
   'Bùi An Khuê',
   'Nguyễn Duy Hưng',
   'Nguyễn Bích Ngọc',
+  'Trần Bảo Ngọc',
   'Bùi Anh Việt',
 ] as const;
 
@@ -265,19 +269,14 @@ function compareVietnameseNames(a: string, b: string): number {
 export const THU_HO_STUDENTS: readonly ThuHoStudentDef[] = [...SHEET_T9]
   .sort(compareVietnameseNames)
   .map((name, index) => {
-    const months: ThuHoMonth[] = [9];
-    if (SHEET_T10.has(name)) months.push(10);
-    if (SHEET_T11.has(name)) months.push(11);
-    if (SHEET_T12.has(name)) months.push(12);
-    const monthCount = months.length;
     return {
       id: slugifyStudentName(name),
       stt: index + 1,
       name,
-      months,
-      monthCount,
-      amount: monthCount * FEE_PER_MONTH,
-      transferContent: formatTransferContent(name),
+      months: [],
+      monthCount: 1,
+      amount: FEE_PER_MONTH,
+      transferContent: formatTransferContent(name, THU_HO_TRANSFER_SUFFIX),
     };
   });
 

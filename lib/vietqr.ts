@@ -218,10 +218,11 @@ export function stripVietnameseDiacritics(input: string): string {
  * Pure ASCII transfer description so JS string length equals UTF-8 byte length
  * in EMVCo TLV and every Vietnamese banking app accepts it cleanly.
  */
-export function formatTransferContent(studentName: string): string {
+export function formatTransferContent(studentName: string, suffix = 'VeSinh'): string {
   const asciiName = stripVietnameseDiacritics(studentName)
     .replace(/[^A-Za-z0-9 ]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
-  return `${asciiName} ToanTA`;
+  const cleanSuffix = suffix.trim();
+  return cleanSuffix ? `${asciiName} ${cleanSuffix}` : asciiName;
 }

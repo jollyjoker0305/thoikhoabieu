@@ -9,8 +9,8 @@ export const dynamic = 'force-dynamic';
 export const revalidate = 0;
 
 export const metadata: Metadata = {
-  title: 'Thu hộ Toán Tiếng Anh — Lớp 6A01',
-  description: 'Tra cứu học phí Toán Tiếng Anh lớp 6A01, tạo mã VietQR nhanh và theo dõi trạng thái đã đóng.',
+  title: 'Thu hộ tiền vệ sinh — Lớp 6A01',
+  description: 'Tra cứu khoản thu tiền vệ sinh lớp 6A01, tạo mã VietQR nhanh và theo dõi trạng thái đã đóng.',
 };
 
 export default async function ThuHoPage() {

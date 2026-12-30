@@ -145,10 +145,10 @@ function formatMonthsShort(months: readonly number[]): string {
 
 function qrDownloadFilename(student: ThuHoStudent): string {
   const base = student.transferContent
-    .replace(/\s+ToanTA$/i, '')
+    .replace(/\s+(ToanTA|VeSinh)$/i, '')
     .trim()
     .replace(/\s+/g, '-');
-  return `QR-${base}.png`;
+  return `QR-${base}-VeSinh.png`;
 }
 
 async function copyText(text: string): Promise<boolean> {
@@ -689,9 +689,9 @@ export function ThuHoClient({
         <section className="thu-ho-hero">
           <div className="thu-ho-hero-top">
             <div>
-              <h1>Thu hộ Toán Tiếng Anh</h1>
+              <h1>Thu hộ tiền vệ sinh</h1>
               <p className="thu-ho-sub">
-                Lớp 6A01 • HK I (T9–T12) • {formatVnd(data.feePerMonth)}đ / tháng
+                Lớp 6A01 • Đồng mức {formatVnd(data.feePerMonth)}đ / học sinh
               </p>
             </div>
             <div className="thu-ho-progress-pill" aria-live="polite">
@@ -779,8 +779,7 @@ export function ThuHoClient({
                           <span className="thu-ho-student-info">
                             <strong>{student.name}</strong>
                             <small>
-                              {student.monthCount} tháng ({formatMonthsShort(student.months)}) •{' '}
-                              {formatVnd(student.amount)}đ
+                              Tiền vệ sinh • {formatVnd(student.amount)}đ
                             </small>
                           </span>
                           <span
@@ -808,7 +807,7 @@ export function ThuHoClient({
                   </div>
                   <h2>Chọn tên học sinh</h2>
                   <p>
-                    Tìm và chạm vào tên học sinh ở danh sách để xem số tháng học, số tiền cần đóng
+                    Tìm và chạm vào tên học sinh ở danh sách để xem số tiền cần đóng
                     và mã <strong>VietQR</strong> điền sẵn nội dung chuyển khoản.
                   </p>
                 </div>
@@ -829,21 +828,8 @@ export function ThuHoClient({
                   </div>
 
                   <div className="thu-ho-fee-box">
-                    <div className="thu-ho-months" aria-label="Các tháng theo học">
-                      {THU_HO_MONTHS.map((m) => {
-                        const active = selectedStudent.months.includes(m);
-                        return (
-                          <span
-                            key={m}
-                            className={`thu-ho-month-chip${active ? ' is-on' : ''}`}
-                          >
-                            T{m}
-                          </span>
-                        );
-                      })}
-                    </div>
                     <p className="thu-ho-formula">
-                      {selectedStudent.monthCount} tháng × {formatVnd(data.feePerMonth)}đ ={' '}
+                      Tiền vệ sinh (đồng mức):{' '}
                       <strong>{formatVnd(selectedStudent.amount)}đ</strong>
                     </p>
                   </div>
@@ -1240,7 +1226,7 @@ export function ThuHoClient({
                           <div className="thu-ho-admin-info">
                             <strong>{student.name}</strong>
                             <small>
-                              {formatMonthsShort(student.months)} ({student.monthCount} tháng) •{' '}
+                              Tiền vệ sinh •{' '}
                               <b className="thu-ho-admin-amt">{formatVnd(student.amount)}đ</b>
                               {student.paid && student.paidAt
                                 ? ` • ${formatPaidDate(student.paidAt)}`

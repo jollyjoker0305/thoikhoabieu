@@ -4,9 +4,10 @@ const links = [
   { href: '/', label: 'Trang chủ', id: 'home' },
   { href: '/on-tap', label: 'Ôn tập', id: 'study' },
   { href: '/thoi-khoa-bieu', label: 'Thời khóa biểu', id: 'schedule' },
+  { href: '/thu-ho', label: 'Thu hộ', id: 'thu-ho' },
 ] as const;
 
-type NavId = (typeof links)[number]['id'] | 'thu-ho' | 'board';
+type NavId = (typeof links)[number]['id'] | 'board';
 
 export function SiteNav({ current }: { current: NavId }) {
   return (
